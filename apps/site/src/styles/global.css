@@ -216,13 +216,14 @@ code, .mono { font-family: var(--film-mono); }
 [data-playing] .intro-cue:not(:focus-visible) { opacity: 0; }
 
 /* Rulers. The played ticks and the playhead move by transform alone. */
-.ruler { --tick: color-mix(in srgb, var(--film-code) 38%, transparent); position: relative; height: 16px; min-width: 0; color: var(--tick); }
+.ruler { --tick: color-mix(in srgb, var(--film-code) 38%, transparent); position: relative; height: 16px; min-width: 0; color: var(--tick); container-type: inline-size; }
 .ruler svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .ruler path { fill: none; stroke: currentColor; stroke-width: 1; }
-.ruler__played, .ruler__carriage { position: absolute; inset: 0; pointer-events: none; }
+.ruler__played { position: absolute; inset: 0; pointer-events: none; }
 .ruler__played { overflow: hidden; color: var(--ui-bg-accent); transform: translateX(calc((var(--at, 0) - 1) * 100%)); }
 .ruler__played > span { display: block; height: 100%; transform: translateX(calc((1 - var(--at, 0)) * 100%)); }
-.ruler__carriage { transform: translateX(calc(var(--at, 0) * 100%)); }
+/* No width of its own, so it never reaches past the ruler's end and widens the page. */
+.ruler__carriage { position: absolute; inset-block: 0; left: 0; width: 0; pointer-events: none; transform: translateX(calc(var(--at, 0) * 100cqw)); }
 .ruler__playhead {
   position: absolute; left: -1px; bottom: -1px; width: 2px; height: 24px; border-radius: 1px; background: var(--ui-bg-accent);
   box-shadow: 0 0 10px 1px color-mix(in srgb, var(--ui-bg-accent) 35%, transparent), 0 0 2px color-mix(in srgb, var(--ui-bg-accent) 65%, transparent);
