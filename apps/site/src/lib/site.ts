@@ -129,7 +129,7 @@ function themePreview(): ThemePreview | null {
   return { root, image, sweep, start: image.dataset.themeStart!, end: media(inputs[chosen].value) };
 }
 
-/** The sequences, and the library code they share, load once Films is a screen away. */
+/** The sequences, and the library code they share, load once Films is half a screen away. */
 function stages(theme: ThemePreview | null) {
   const films = document.getElementById('films');
   if (!films) return;
@@ -137,7 +137,7 @@ function stages(theme: ThemePreview | null) {
     if (!isIntersecting && boundingClientRect.top > 0) return;
     nearing.disconnect();
     import('./stages').then(({ startStages }) => startStages(theme));
-  }, { rootMargin: '100% 0px' });
+  }, { rootMargin: '50% 0px' });
   nearing.observe(films);
 }
 
