@@ -180,15 +180,30 @@
 .questions p, .install-route p { color: var(--film-meta); }
 .install-body { padding-block: 96px 480px; background: var(--ui-bg-base) url('/media/filmstrip/install.png') center bottom / max(100%, 1440px) auto no-repeat; }
 .install-head { display: grid; gap: clamp(24px, 3.34vw, 48px); padding-inline: var(--inset); margin-bottom: 48px; }
-.install-head h2 { font-size: clamp(100px, 16.666vw, 240px); line-height: .9667; letter-spacing: -.065em; }
+.install-head h2 { font: 300 clamp(100px, 16.666vw, 240px) / .9667 var(--ui-font-display); letter-spacing: -.065em; }
 .install-head p { color: var(--ui-text-muted); font: 400 22px / 30px var(--ui-font-body); }
 .install-routes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: var(--line); }
 .install-route { min-width: 0; padding: 32px var(--inset); }
 .install-route + .install-route { border-left: var(--line); }
 .install-route p { margin-top: 4px; font-size: 15px; }
-.install-route__command { min-height: 48px; margin-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 4px 12px; background: var(--ui-bg-base); border: var(--line); border-radius: 12px; }
-.install-route__command code { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
-.install-route__command .pill { padding-inline: 10px; border-radius: var(--ui-radius-md); font-size: 12px; background-color: var(--ui-bg-muted); }
+.install-route__command {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-sm);
+  width: 100%; min-height: var(--ui-field-lg-height); margin-top: 16px; padding: 7px 8px 7px 12px;
+  background: var(--ui-bg-base); border: var(--line); border-radius: 12px; text-align: left;
+}
+.install-route__command code { flex: 1 1 29ch; min-width: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.install-route__marketplace { display: inline-block; white-space: nowrap; overflow-wrap: normal; }
+.install-route__copy {
+  display: grid; place-items: center; flex: 0 0 58px; min-height: var(--ui-control-md-height); margin-inline-start: auto;
+  border: var(--line); border-radius: var(--ui-radius-md); background: var(--ui-bg-muted);
+  font: 600 12px / 1 var(--ui-font-body);
+}
+.install-route__command:disabled { user-select: text; }
+.install-route__command:disabled .install-route__copy { display: none; }
+@media (hover: hover) {
+  .install-route__command:enabled:hover { border-color: var(--ui-border-default); background: var(--ui-bg-surface); }
+}
+.install-route__command:active { border-color: var(--ui-border-strong); }
 .install-links { display: flex; gap: var(--ui-space-2xl); padding: 16px var(--inset) 0; }
 .install-links a { min-height: var(--ui-control-lg-height); }
 
@@ -262,6 +277,7 @@
   .install-routes { grid-template-columns: minmax(0, 1fr); }
   .install-route { padding: 28px var(--inset); }
   .install-route + .install-route { border-left: 0; border-top: var(--line); }
-  .install-route__command .pill { min-height: var(--ui-control-lg-height); }
+  .install-route__command:has(.install-route__marketplace) { min-height: 68px; }
+  .install-route__command:has(.install-route__marketplace) .install-route__copy { align-self: start; }
   .install-links { gap: 24px; flex-wrap: wrap; }
 }

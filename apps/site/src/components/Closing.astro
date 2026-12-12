@@ -47,12 +47,19 @@ const faq = [
 <Section id="install">
   <div class="install-head"><h2 id="install-title">Install Motion</h2><p>Both routes use the same film format and local renderer.</p></div>
   <div class="install-routes">
-    {installRoutes.map(({ title, description, command }) => (
-      <article class="install-route">
-        <h3>{title}</h3><p>{description}</p>
-        <div class="install-route__command"><code>{command}</code><button type="button" class="pill pill--small pill--neutral" aria-label={'Copy ' + title + ' command'} data-copy={command} hidden>Copy</button></div>
-      </article>
-    ))}
+    {installRoutes.map(({ title, description, command }, index) => {
+      const marketplace = command.indexOf(' --marketplace ');
+      const commandId = 'install-command-' + index;
+      return (
+        <article class="install-route">
+          <h3>{title}</h3><p>{description}</p>
+          <button type="button" class="install-route__command" aria-label={'Copy ' + title + ' command'} aria-describedby={commandId} data-copy={command} disabled>
+            <code id={commandId}>{marketplace === -1 ? command : <>{command.slice(0, marketplace)}{' '}<span class="install-route__marketplace">{command.slice(marketplace + 1)}</span></>}</code>
+            <span class="install-route__copy" data-copy-label aria-hidden="true">Copy</span>
+          </button>
+        </article>
+      );
+    })}
   </div>
   <nav class="install-links" aria-label="Installation resources">
     <a class="underlink" href={links.wizard}>Brief wizard</a>

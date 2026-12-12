@@ -222,19 +222,21 @@ function copyActions() {
   const status = document.querySelector<HTMLElement>('[data-copy-status]');
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
     button.hidden = false;
-    const label = button.textContent;
+    button.disabled = false;
+    const feedback = button.querySelector('[data-copy-label]') ?? button;
+    const label = feedback.textContent;
     let timer: ReturnType<typeof setTimeout>;
     button.addEventListener('click', async () => {
       clearTimeout(timer);
       try {
         await navigator.clipboard.writeText(button.dataset.copy ?? '');
-        button.textContent = 'Copied';
+        feedback.textContent = 'Copied';
         if (status) status.textContent = 'Copied to clipboard.';
       } catch {
-        button.textContent = 'Copy failed';
+        feedback.textContent = feedback === button ? 'Copy failed' : 'Retry';
         if (status) status.textContent = 'Could not copy to clipboard. Check browser permissions and try again.';
       }
-      timer = setTimeout(() => { button.textContent = label; if (status) status.textContent = ''; }, 2000);
+      timer = setTimeout(() => { feedback.textContent = label; if (status) status.textContent = ''; }, 2000);
     });
   }
 }
