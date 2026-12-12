@@ -1,7 +1,8 @@
 import { media, number } from './content';
 import { filmstrip } from './filmstrip';
-import { createPictureSwap, reduced, reveals, swapText } from './motion';
+import { arrive, reduced, reveals, swapText } from './motion';
 import { clamp, nearestSnap, readingProgress } from './position';
+import { createThemeSweep } from './sweep';
 
 const mobile = matchMedia('(max-width: 800px)');
 
@@ -103,18 +104,58 @@ function rail() {
 function themePreview() {
   const root = document.querySelector('[data-theme-preview]');
   const image = root?.querySelector<HTMLImageElement>('[data-theme-image]');
-  const setting = root?.querySelector('[data-theme-setting]');
-  const caption = root?.querySelector('[data-theme-caption]');
-  if (!root || !image || !setting || !caption) return;
-  const show = createPictureSwap(image);
-  for (const input of root.querySelectorAll<HTMLInputElement>('input[type=radio]')) {
+  const from = root?.querySelector('[data-theme-from]');
+  const to = root?.querySelector('[data-theme-to]');
+  if (!root || !image || !from || !to) return;
+  const inputs = [...root.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+  const settings = [...root.querySelectorAll<HTMLElement>('[data-theme-setting]')];
+  const still = image.src;
+  const start = image.dataset.themeStart!;
+  const sweep = createThemeSweep(image);
+  let chosen = inputs.findIndex(input => input.checked);
+  let played = false;
+
+  /** The picture rests on this page's theme until the section arrives, then sweeps to the theme chosen. */
+  const play = () => {
+    arriving.disconnect();
+    played = true;
+    sweep.sweep(media(inputs[chosen].value));
+  };
+  const arriving = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) play(); }, { threshold: 0.6 });
+  const nearing = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    nearing.disconnect();
+    if (played || reduced.matches) return;
+    sweep.prepare(start);
+    sweep.prepare(media(inputs[chosen].value));
+  }, { rootMargin: '100% 0px' });
+  const rest = () => {
+    if (played) return;
+    if (reduced.matches) {
+      arriving.disconnect();
+      nearing.disconnect();
+      image.src = still;
+    } else {
+      sweep.show(start);
+      arriving.observe(image);
+      nearing.observe(image);
+    }
+  };
+  reduced.addEventListener('change', rest);
+  rest();
+
+  inputs.forEach((input, index) => {
     input.disabled = false;
     input.addEventListener('change', () => {
-      show(media(input.value));
-      swapText(setting, '"theme": ' + input.dataset.setting);
-      swapText(caption, input.dataset.caption ?? '');
+      swapText(from, inputs[chosen].dataset.caption!);
+      swapText(to, input.dataset.caption!);
+      settings[chosen].hidden = true;
+      settings[index].hidden = false;
+      arrive(settings[index]);
+      chosen = index;
+      play();
     });
-  }
+  });
 }
 
 function copyActions() {

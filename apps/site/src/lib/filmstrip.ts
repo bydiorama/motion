@@ -1,4 +1,5 @@
 import { media, number, sections } from './content';
+import { drawEdge } from './edge';
 import { createGround, type Ground } from './ground';
 import { pointOut, reduced } from './motion';
 import { chapters, HANDOVER, OPENING_SECONDS, openingTime, pinPlan, REST_SECONDS, timecode } from './opening';
@@ -75,6 +76,7 @@ export function filmstrip() {
   const opening = document.querySelector<HTMLElement>('[data-intro-open]');
   const canvas = document.querySelector<HTMLCanvasElement>('[data-intro-ground]');
   const wipe = document.querySelector<HTMLElement>('[data-intro-wipe]');
+  const edge = document.querySelector<HTMLCanvasElement>('[data-intro-edge]');
   const ending = document.querySelector<HTMLElement>('[data-intro-end]');
   const openTitle = document.querySelector<HTMLElement>('[data-open-title]');
   const endTitle = document.querySelector<HTMLElement>('[data-end-title]');
@@ -83,7 +85,7 @@ export function filmstrip() {
   const sceneName = document.querySelector<HTMLElement>('[data-scene-name]');
   const dock = document.querySelector<HTMLElement>('[data-dock]');
   const readout = dock?.querySelector<HTMLElement>('[data-dock-readout]');
-  if (!intro || !stage || !opening || !canvas || !wipe || !ending || !openTitle || !endTitle || !code || !chapterName || !sceneName || !dock || !readout) return;
+  if (!intro || !stage || !opening || !canvas || !wipe || !edge || !ending || !openTitle || !endTitle || !code || !chapterName || !sceneName || !dock || !readout) return;
   const labels = [...document.querySelectorAll<HTMLElement>('[data-scene-chapter]')];
   const chapterNodes = sections.map(([id]) => document.getElementById(id)!);
   const dockLinks = [...dock.querySelectorAll<HTMLAnchorElement>('[data-dock-link]')];
@@ -106,6 +108,7 @@ export function filmstrip() {
   let leadIn = 0;
   let ground: Ground | null = null;
   let requested = false;
+  let edgeSize = '';
 
   /* The opening */
   const showTime = (time: number) => {
@@ -241,8 +244,16 @@ export function filmstrip() {
       run = plan.run;
       root.style.setProperty('--pin-run', run + 'px');
       root.style.setProperty('--pin-overlap', plan.overlap + 'px');
-      // The slant covers a fifth of the frame's width, whatever its height.
-      root.style.setProperty('--wipe-angle', Math.atan((0.2 * stage.clientWidth) / stage.clientHeight).toFixed(4) + 'rad');
+      // The slant covers a fifth of the frame's width, whatever its height. Its edge is drawn once per size.
+      const frameSize = { width: stage.clientWidth, height: stage.clientHeight };
+      const size = `${frameSize.width} ${frameSize.height} ${devicePixelRatio}`;
+      if (size !== edgeSize) {
+        edgeSize = size;
+        const slope = (0.2 * frameSize.width) / frameSize.height;
+        const reach = drawEdge(edge, { ...frameSize, slope })?.reach ?? 0;
+        root.style.setProperty('--wipe-angle', Math.atan(slope).toFixed(4) + 'rad');
+        root.style.setProperty('--wipe-reach', reach + 'px');
+      }
       start = at(intro) - header;
       const progress = pinProgress();
       if (!wasPinned) setAfter(progress >= HANDOVER, true);
@@ -264,7 +275,7 @@ export function filmstrip() {
     } else {
       stopLeadIn();
       run = 0;
-      for (const name of ['--pin-run', '--pin-overlap', '--wipe-angle']) root.style.removeProperty(name);
+      for (const name of ['--pin-run', '--pin-overlap']) root.style.removeProperty(name);
       delete intro.dataset.handoff;
       delete intro.dataset.settled;
       intro.removeAttribute('data-live');

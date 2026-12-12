@@ -56,12 +56,14 @@ export const studioFilms = [
   { title: 'Product walkthrough', label: 'Diorama UI chat', still: 'agentic-ui.jpg', alt: 'A dark chat interface showing a plan and draft launch post.', width: 1080, height: 1350, ratio: '4:5' },
 ] as const;
 
-export const themes = [
-  { label: 'Light, blue accent', setting: '{"scheme": "light", "accent": "#2440F0"}', file: 'theme-blue.png' },
-  { label: 'Light, red accent', setting: '{"scheme": "light", "accent": "#E8452C"}', file: 'theme-red.png' },
-  { label: "This page’s theme", setting: '{"scheme": "dark", "accent": "#B4C5FF", …}', file: 'hockney.png' },
-  { label: 'Built-in theme, Hockney', setting: '{"ui": "hockney", "scheme": "dark"}', file: 'theme-hockney.png' },
-] as const;
+/** `lead` is the setting that tells a theme apart: the one lit in the panel, and the only one a phone lists. */
+interface Theme { label: string; caption: string; file: string; setting: readonly (readonly [string, string])[]; lead: number; more?: boolean }
+export const themes: readonly Theme[] = [
+  { label: 'Light, blue accent', caption: 'light blue', file: 'theme-blue.png', setting: [['scheme', 'light'], ['accent', '#2440F0']], lead: 1 },
+  { label: 'Light, red accent', caption: 'light red', file: 'theme-red.png', setting: [['scheme', 'light'], ['accent', '#E8452C']], lead: 1 },
+  { label: 'This page’s theme', caption: 'page theme', file: 'hockney.png', setting: [['scheme', 'dark'], ['accent', '#B4C5FF']], lead: 1, more: true },
+  { label: 'Built-in theme, Hockney', caption: 'Hockney dark', file: 'theme-hockney.png', setting: [['ui', 'hockney'], ['scheme', 'dark']], lead: 0 },
+];
 
 export const installRoutes = [
   { title: 'Claude Code plugin', description: 'Adds the Motion skill and CLI to Claude Code.', command: '/plugin install motion --marketplace bydiorama/motion' },

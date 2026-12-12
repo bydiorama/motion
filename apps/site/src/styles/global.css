@@ -8,6 +8,7 @@
   /* The Filmstrip's approved editorial roles, distinct from control ink. */
   --film-display-muted: #7a8194;
   --film-meta: #9aa0b0;
+  --film-quiet: #8a90a0;
   --film-code: #c3c8d4;
   --film-window: #131418;
   /* Windows over a busy ground: their glass, its edge, and the hairlines and fills inside them. */
@@ -25,6 +26,11 @@
   --film-level-5: #5b77fb;
   --film-level-6: #a3b8ff;
   --film-level-7: #e6ecff;
+  /* The band's tiles, faintest first: the same four steps over any ground. */
+  --band-1: color-mix(in srgb, var(--ui-bg-accent) 18%, transparent);
+  --band-2: color-mix(in srgb, var(--ui-bg-accent) 30%, transparent);
+  --band-3: color-mix(in srgb, var(--ui-bg-accent) 52%, transparent);
+  --band-4: color-mix(in srgb, var(--ui-bg-accent) 72%, transparent);
   --gutter: clamp(12px, 3.333vw, 48px);
   --inset: clamp(19px, 2.25vw, 31px);
   --nav-height: 72px;
@@ -57,7 +63,7 @@ code, .mono { font-family: var(--film-mono); }
 :focus-visible { outline: 2px solid var(--ui-bg-accent); outline-offset: 3px; }
 
 /* Motion. One set of Diorama UI durations and curves; movement is transform and opacity alone. */
-[data-rail-number], [data-theme-setting], [data-theme-caption], [data-copy-label] { display: inline-block; }
+[data-rail-number], [data-copy-label] { display: inline-block; }
 @media screen and (prefers-reduced-motion: no-preference) {
   [data-filmstrip='ready'] { scroll-behavior: smooth; }
   :focus-visible { animation: focus-ring var(--ui-motion-micro); }
@@ -275,26 +281,31 @@ code, .mono { font-family: var(--film-mono); }
 [data-pinned='true'] .intro-stage > * { grid-area: scene; }
 [data-pinned='true'] .intro-open { height: var(--stage-height); }
 [data-pinned='true'] .intro-end { border-top: 0; }
-/* The hand-over is the library's slant wipe: the end card enters from the right on a slanted edge. */
-[data-pinned='true'] .intro-wipe {
-  --x: 100%; z-index: 1; margin-inline: -10%; overflow: hidden;
-  transform: translateX(var(--x)) skewX(calc(-1 * var(--wipe-angle)));
-}
+/*
+ * The hand-over is the library's slant wipe: the end card enters from the right on a slanted edge.
+ * A strip of the page's band rides on that edge, so it needs room to start and end off the frame.
+ */
+.intro-edge { display: none; }
+[data-pinned='true'] :is(.intro-wipe, .intro-edge) { --x: 100%; z-index: 1; margin-inline: calc(-10% - var(--wipe-reach)); }
+[data-pinned='true'] .intro-wipe { overflow: hidden; transform: translateX(var(--x)) skewX(calc(-1 * var(--wipe-angle))); }
 [data-pinned='true'] .intro-wipe__inner {
-  height: 100%; padding-inline: calc(100% / 12); background: var(--ui-bg-base);
+  height: 100%; padding-inline: calc((100% - 2 * var(--wipe-reach)) / 12 + var(--wipe-reach)); background: var(--ui-bg-base);
   transform: skewX(var(--wipe-angle)) translateX(calc(-1 * var(--x)));
 }
-[data-pinned='true'][data-handoff='end'] .intro-wipe { --x: 0%; }
+[data-pinned='true'] .intro-edge { display: block; position: relative; transform: translateX(var(--x)); pointer-events: none; }
+.intro-edge canvas { position: absolute; top: 0; }
+[data-pinned='true'][data-handoff='end'] :is(.intro-wipe, .intro-edge) { --x: 0%; }
 [data-pinned='true'][data-handoff='end'] .intro-open { transform: translateX(calc(-8% * var(--ui-motion-travel))); opacity: .4; }
 [data-pinned='true'] .intro-open > :not(.intro-still, .intro-ground) { transition: opacity var(--ui-motion-standard); }
 [data-pinned='true'][data-handoff='end'] .intro-open > :not(.intro-still, .intro-ground) { opacity: 0; }
 [data-pinned='true'][data-settled] :is(.intro-wipe, .intro-wipe__inner) { transform: none; }
-[data-pinned='true'][data-handoff='open'] .intro-wipe { visibility: hidden; transition-property: transform, visibility; transition-delay: 0s, var(--ui-duration-enter); }
+[data-pinned='true'][data-settled] .intro-edge { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
-  [data-pinned='true'] :is(.intro-wipe, .intro-wipe__inner, .intro-open) {
+  [data-pinned='true'] :is(.intro-wipe, .intro-edge, .intro-wipe__inner, .intro-open) {
     transition: transform var(--ui-duration-enter) var(--ui-ease-default), opacity var(--ui-duration-enter) var(--ui-ease-default);
   }
-  [data-pinned='true'][data-snap] :is(.intro-wipe, .intro-wipe__inner, .intro-open) { transition: none; }
+  [data-pinned='true'][data-handoff='open'] :is(.intro-wipe, .intro-edge) { visibility: hidden; transition: transform var(--ui-duration-enter) var(--ui-ease-default), visibility 0s var(--ui-duration-enter); }
+  [data-pinned='true'][data-snap] :is(.intro-wipe, .intro-edge, .intro-wipe__inner, .intro-open) { transition: none; }
   .intro-still, .intro-ground { transition: opacity var(--ui-motion-deliberate); }
   .intro-cue { transition: opacity var(--ui-motion-standard), color var(--ui-motion-micro); }
 }

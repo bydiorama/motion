@@ -8,31 +8,17 @@ export function duration(step: 'fast' | 'base' | 'slow' | 'enter' | 'loop') {
 }
 export const ease = (curve: 'default' | 'in' | 'out') => token('--ui-ease-' + curve);
 
-/** Replaces an element's text; the new value rises into place, or only fades with reduced motion. */
-export function swapText(element: Element, text: string) {
-  if (element.textContent === text) return;
-  element.textContent = text;
+/** Brings a new value in: it rises into place, or only fades with reduced motion. */
+export function arrive(element: Element) {
   const rise = reduced.matches ? 'none' : 'translateY(5px)';
   element.animate([{ opacity: 0, transform: rise }, { opacity: 1, transform: 'none' }], { duration: duration('base'), easing: ease('out') });
 }
 
-/** Cross-fades an image to a new source: the old picture leaves over the new one. */
-export function createPictureSwap(image: HTMLImageElement) {
-  let latest = 0;
-  return async (source: string) => {
-    const turn = ++latest;
-    const next = new Image();
-    next.src = source;
-    await next.decode().catch(() => {});
-    if (turn !== latest) return;
-    const leaving = image.cloneNode() as HTMLImageElement;
-    leaving.removeAttribute('data-theme-image');
-    leaving.alt = '';
-    image.after(leaving);
-    image.src = source;
-    leaving.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration('slow'), easing: ease('default'), fill: 'forwards' })
-      .finished.finally(() => leaving.remove());
-  };
+/** Replaces an element's text. */
+export function swapText(element: Element, text: string) {
+  if (element.textContent === text) return;
+  element.textContent = text;
+  arrive(element);
 }
 
 /** Lights a part of an example for a moment, so a jump from the dock shows where it landed. */

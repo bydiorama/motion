@@ -3,31 +3,47 @@ import Icon from './Icon.astro';
 import Section from './Section.astro';
 import SectionHeading from './SectionHeading.astro';
 import { media, themes } from '../lib/content';
-const selected = 3;
+const pair = ([key, value]: readonly [string, string]) => `"${key}": "${value}"`;
+const options = themes.map(theme => ({
+  ...theme,
+  whole: `{${theme.setting.map(pair).join(', ')}${theme.more ? ', …' : ''}}`,
+  part: pair(theme.setting[theme.lead]),
+}));
+const selected = options.findIndex(({ file }) => file === 'theme-hockney.png');
+const start = options.find(({ file }) => file === 'hockney.png')!;
 ---
 <Section id="brand">
   <SectionHeading id="brand" lead="One film" tail="in four themes" description="A theme changes type and colour without changing the cut. Motion supports built-in themes, accent colours and custom CSS." />
   <div class="theme-switcher" data-theme-preview data-reveal>
     <figure class="theme-preview">
       <div class="theme-preview__image">
-        <img src={media('theme-transition.png')} width="1552" height="918" alt="Brand. Product. Motion." loading="lazy" decoding="async" data-theme-image />
+        <!-- The approved still is caught between two themes: it stands in wherever nothing can sweep. -->
+        <img src={media('theme-transition.png')} width="1552" height="918" alt="Brand. Product. Motion." loading="lazy" decoding="async" data-theme-image data-theme-start={media(start.file)} />
       </div>
-      <figcaption><span>craft-reel <b>00:10.00</b></span><span data-theme-caption>page theme → Hockney dark</span></figcaption>
+      <figcaption>
+        <span>craft-reel <b>00:10.00</b></span>
+        <span class="theme-preview__turn"><span class="theme-preview__from" data-theme-from>{start.caption}</span> → <span data-theme-to>{options[selected].caption}</span></span>
+      </figcaption>
     </figure>
     <fieldset class="theme-options">
       <legend class="sr-only">Preview theme</legend>
       <p class="mono" aria-hidden="true">theme</p>
       <div class="theme-options__list">
-        {themes.map(({ label, setting, file }, index) => (
+        {options.map(({ label, caption, whole, part, file }, index) => (
           <label class="theme-option">
-            <input type="radio" name="preview-theme" value={file} data-setting={setting} data-caption={label} checked={index === selected} disabled />
+            <input type="radio" name="preview-theme" value={file} data-caption={caption} checked={index === selected} disabled />
             <img src={media(file)} alt="" width="88" height="50" loading="lazy" decoding="async" />
-            <span>{label}<code>{setting}</code></span>
+            <span>{label}<code><span class="theme-option__whole">{whole}</span><span class="theme-option__part">{part}</span></code></span>
             <span class="theme-option__check"><Icon name="Check" /></span>
           </label>
         ))}
       </div>
-      <div class="theme-setting"><span class="eyebrow">Theme setting</span><code><span data-theme-setting>"theme": {themes[selected].setting}</span></code></div>
+      <div class="theme-setting">
+        <span class="eyebrow">Theme setting</span>
+        {options.map(({ setting, lead, more }, index) => (
+          <code data-theme-setting hidden={index !== selected}>"theme": <span>{'{ '}{setting.map(([key, value], i) => <>{i > 0 && <>, <br /></>}"{key}": {i === lead ? <b>"{value}"</b> : `"${value}"`}</>)}{more && ', …'}{' }'}</span></code>
+        ))}
+      </div>
     </fieldset>
   </div>
 </Section>

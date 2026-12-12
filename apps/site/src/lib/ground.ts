@@ -1,3 +1,5 @@
+import { threshold } from './band.ts';
+import { colours } from './colours.ts';
 import { chapterProgress, chapters, REST_SECONDS } from './opening.ts';
 import { activeChapter, clamp } from './position.ts';
 
@@ -13,7 +15,6 @@ const SIZES = [0, 3, 5, 6, 7, 8, 8, 9];
 const TOP = SIZES.length - 1;
 /** The still's size in tiles. */
 const STILL = { columns: 144, rows: 90 };
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(value => (value + 0.5) / 16);
 /** Seconds over which one chapter's field dissolves into the next. */
 const DISSOLVE = 0.45;
 /** How fast the still's streaks drift, in tiles per second. */
@@ -161,15 +162,7 @@ export async function createGround(canvas: HTMLCanvasElement, stillUrl: string):
     return null;
   }
 
-  // The levels are stylesheet roles; let the browser resolve them to plain colours.
-  const probe = document.createElement('i');
-  probe.hidden = true;
-  canvas.after(probe);
-  const inks = SIZES.map((_, level) => {
-    probe.style.color = 'var(--film-level-' + level + ')';
-    return getComputedStyle(probe).color;
-  });
-  probe.remove();
+  const inks = colours(canvas, SIZES.map((_, level) => '--film-level-' + level));
   const levels = inks.map(channels);
   const still = readStill(picture, levels);
 
@@ -250,7 +243,7 @@ export async function createGround(canvas: HTMLCanvasElement, stillUrl: string):
           haze += value * 0.43;
         }
       }
-      const level = Math.min(TOP, Math.floor(light * TOP + BAYER[(row & 3) * 4 + (column & 3)]));
+      const level = Math.min(TOP, Math.floor(light * TOP + threshold(column, row)));
       data[i * 4] = levels[2][0];
       data[i * 4 + 1] = levels[2][1];
       data[i * 4 + 2] = levels[2][2];
