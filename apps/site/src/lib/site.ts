@@ -1,11 +1,8 @@
-import { media, number, sections } from './content';
-import { activeChapter, clamp, nearestSnap, readingProgress } from './position';
+import { media, number } from './content';
+import { filmstrip } from './filmstrip';
+import { clamp, nearestSnap, readingProgress } from './position';
 
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const mobile = matchMedia('(max-width: 800px)');
-const canPin = matchMedia('(min-height: 740px)');
-const at = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
-const fraction = (value: number) => value * 100 + '%';
 
 function navigation() {
   const toggle = document.querySelector<HTMLButtonElement>('[data-menu]');
@@ -60,7 +57,7 @@ function rail() {
   const refresh = () => {
     frame = 0;
     const span = offsets.at(-1) ?? 0;
-    root.style.setProperty('--reading', fraction(readingProgress(track.scrollLeft, 0, span)));
+    root.style.setProperty('--at', readingProgress(track.scrollLeft, 0, span).toFixed(4));
     const current = nearestSnap(offsets, track.scrollLeft);
     if (current === active) return;
     active = current;
@@ -89,117 +86,6 @@ function rail() {
   controls.hidden = false;
   new ResizeObserver(measure).observe(track);
   measure();
-}
-
-function filmstrip() {
-  const intro = document.querySelector<HTMLElement>('[data-intro]');
-  const stage = document.querySelector<HTMLElement>('[data-intro-stage]');
-  const opening = document.querySelector<HTMLElement>('[data-intro-open]');
-  const ending = document.querySelector<HTMLElement>('[data-intro-end]');
-  const openTitle = document.querySelector<HTMLElement>('[data-open-title]');
-  const endTitle = document.querySelector<HTMLElement>('[data-end-title]');
-  const dock = document.querySelector<HTMLElement>('[data-dock]');
-  const readout = dock?.querySelector<HTMLElement>('[data-dock-readout]');
-  if (!intro || !stage || !opening || !ending || !openTitle || !endTitle || !dock || !readout) return;
-  const chapterNodes = sections.map(([id]) => document.getElementById(id)!);
-  const dockLinks = [...dock.querySelectorAll<HTMLAnchorElement>('[data-dock-link]')];
-  const libraryRows = [...document.querySelectorAll<HTMLElement>('[data-library-row]')];
-  const libraryLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-library-link]')];
-  let pinned = false;
-  let handoff = false;
-  let frame = 0;
-  let start = 0;
-  let end = 0;
-  let normalEnd = 0;
-  let starts: number[] = [];
-  let libraryStarts: number[] = [];
-
-  const applyPanelState = (after: boolean) => {
-    // Deactivate the outgoing panel before a viewer can tab into a covered control.
-    const focused = document.activeElement;
-    const losingFocus = (after ? opening : ending).contains(focused);
-    opening.inert = after;
-    ending.inert = !after;
-    intro.dataset.handoff = after ? 'end' : 'open';
-    if (losingFocus) (after ? endTitle : openTitle).focus({ preventScroll: true });
-  };
-  const refresh = () => {
-    frame = 0;
-    const progress = readingProgress(scrollY, start, end);
-    const after = pinned ? progress >= 0.64 : scrollY >= normalEnd - 80;
-    if (pinned && handoff !== after) applyPanelState(after);
-    handoff = after;
-    intro.style.setProperty('--reading', fraction(0.09 + progress * 0.9));
-
-    if (dock.hidden !== !after) {
-      if (!after && dock.contains(document.activeElement)) openTitle.focus({ preventScroll: true });
-      dock.hidden = !after;
-    }
-    const position = scrollY + 2;
-    const index = activeChapter(starts, position);
-    readout.textContent = number(index) + ' ' + sections[index][1].toLowerCase();
-    dockLinks.forEach((link, i) => {
-      if (i === index) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    });
-    const chapterProgress = index === 0 ? 0.08 : readingProgress(position, starts[index], starts[index + 1] ?? document.documentElement.scrollHeight);
-    dock.style.setProperty('--reading', fraction((index + chapterProgress) / sections.length));
-    const libraryIndex = activeChapter(libraryStarts, position + 40);
-    libraryLinks.forEach((link, i) => {
-      if (i === libraryIndex) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    });
-  };
-  const measure = () => {
-    pinned = !reduced.matches && canPin.matches;
-    intro.dataset.pinned = String(pinned);
-    if (!pinned) {
-      opening.inert = false;
-      ending.inert = false;
-      delete intro.dataset.handoff;
-    } else {
-      start = at(intro);
-      end = start + intro.offsetHeight - stage.offsetHeight;
-      handoff = readingProgress(scrollY, start, end) >= 0.64;
-      applyPanelState(handoff);
-    }
-    normalEnd = at(ending);
-    starts = chapterNodes.map(node => at(node));
-    libraryStarts = libraryRows.map(row => at(row));
-    refresh();
-  };
-  const showEnd = () => {
-    window.scrollTo({ top: pinned ? start + (end - start) * 0.84 : normalEnd, behavior: 'instant' });
-    refresh();
-    endTitle.focus({ preventScroll: true });
-  };
-  const replay = () => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    refresh();
-    openTitle.focus({ preventScroll: true });
-  };
-  document.querySelector('[data-intro-end-link]')?.addEventListener('click', event => {
-    event.preventDefault();
-    showEnd();
-  });
-  document.querySelector('[data-replay]')?.addEventListener('click', event => {
-    event.preventDefault();
-    replay();
-  });
-
-  // Use native fragment navigation elsewhere, including back/forward and deep links.
-  if (location.hash === '#intro-end') {
-    window.addEventListener('load', showEnd, { once: true });
-    if (document.readyState === 'complete') showEnd();
-  }
-  window.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(refresh); }, { passive: true });
-  reduced.addEventListener('change', measure);
-  canPin.addEventListener('change', measure);
-  window.addEventListener('resize', measure, { passive: true });
-  new ResizeObserver(measure).observe(document.querySelector('main')!);
-  document.fonts.ready.then(measure);
-  measure();
-  document.documentElement.dataset.filmstrip = 'ready';
 }
 
 function themePreview() {

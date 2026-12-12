@@ -2,44 +2,58 @@
 import Icon from './Icon.astro';
 import Ruler from './Ruler.astro';
 import { links, media, version } from '../lib/content';
+import { chapters, OPENING_SECONDS, REST_SECONDS, timecode } from '../lib/opening';
 
-// Paper supplies the two website states, not playable media or a cue sheet.
-// The approved intro source belongs here when it is available; the link below is explicitly an example.
+// The opening is this page's own scroll sequence. The separate hero cut is not shown or timed here.
+const at = (seconds: number) => seconds / OPENING_SECONDS;
 ---
-<section class="intro-shell" id="intro" data-intro aria-label="Introduction">
+<section class="intro-shell" id="intro" data-intro aria-label="Introduction" style={`--at: ${at(REST_SECONDS)}`}>
   <div class="frame intro-stage" data-intro-stage>
     <div class="intro-open" data-intro-open>
+      <div class="intro-still" aria-hidden="true"></div>
+      <canvas class="intro-ground" aria-hidden="true" data-intro-ground></canvas>
       <div class="intro-scene">
         <p class="eyebrow">Motion library <span class="time-chip">{version}</span></p>
         <h1 tabindex="-1" data-open-title>Editable films<br />from your agent.<br /><span class="quiet">Rendered locally.</span></h1>
       </div>
       <div class="intro-timeline">
-        <Ruler kind="hero" />
+        <ol class="intro-chapters" aria-hidden="true">
+          {chapters.map(({ id, start }, i) => <li style={`--from: ${at(start)}`} data-scene-chapter data-active={i === 0 ? '' : undefined}>{id}</li>)}
+        </ol>
+        <Ruler kind="hero" marks={[...chapters.slice(1).map(({ start }) => at(start)), 1]} />
         <div class="intro-timeline__info">
-          <span class="time-chip">open</span>
-          <a class="intro-cue" href="#intro-end" data-intro-end-link>Scroll to continue <span aria-hidden="true">↓</span></a>
+          <p class="intro-now" aria-hidden="true">
+            <span class="timecode" data-timecode>{timecode(REST_SECONDS)}</span>
+            <span class="intro-now__chapter" data-chapter-name>{chapters[0].id}</span>
+            <span class="intro-now__scene" data-scene-name>{chapters[0].scene}</span>
+          </p>
+          <a class="intro-cue" href="#intro-end" data-intro-end-link>Scroll to play <span aria-hidden="true">↓</span></a>
         </div>
       </div>
     </div>
-    <div class="intro-end" id="intro-end" data-intro-end>
-      <div class="intro-end__copy">
-        <h2 tabindex="-1" data-end-title>A video<br />as editable<br /><span class="quiet">JSON.</span></h2>
-        <p>The source holds the scenes, timing and moves. It stays editable after the film renders.</p>
-        <div class="intro-end__actions">
-          <a href="#install" class="pill pill--accent">Install Motion</a>
-          <a class="underlink" href={links.example}>Example film source</a>
+    <div class="intro-wipe" data-intro-wipe>
+      <div class="intro-wipe__inner">
+        <div class="intro-end" id="intro-end" data-intro-end>
+          <div class="intro-end__copy">
+            <h2 tabindex="-1" data-end-title>A video<br />as editable<br /><span class="quiet">JSON.</span></h2>
+            <p>The source holds the scenes, timing and moves. It stays editable after the film renders.</p>
+            <div class="intro-end__actions">
+              <a href="#install" class="pill pill--accent pill--on">Install Motion</a>
+              <a class="underlink" href={links.example}>Example film source</a>
+            </div>
+          </div>
+          <figure class="end-card">
+            <div class="end-card__still">
+              <img src={media('hero-end.png')} alt="" width="1344" height="756" />
+              <div class="end-card__title"><strong>Diorama Motion</strong><span>Motion, by design.</span></div>
+            </div>
+            <figcaption class="end-card__caption">
+              <span>End card</span>
+              <a href="#intro" class="pill pill--small pill--neutral" data-replay><Icon name="RefreshCcw" /> Replay</a>
+            </figcaption>
+          </figure>
         </div>
       </div>
-      <figure class="end-card">
-        <div class="end-card__still">
-          <img src={media('hero-end.png')} alt="" width="1344" height="756" />
-          <div class="end-card__title"><strong>Diorama Motion</strong><span>Motion, by design.</span></div>
-        </div>
-        <figcaption class="end-card__caption">
-          <span>End card</span>
-          <a href="#intro" class="pill pill--small pill--neutral" data-replay><Icon name="RefreshCcw" /> Replay</a>
-        </figcaption>
-      </figure>
     </div>
   </div>
 </section>
