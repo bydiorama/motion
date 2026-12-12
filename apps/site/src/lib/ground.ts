@@ -5,7 +5,7 @@ import { activeChapter, clamp } from './position.ts';
  * The opening's pixel ground: a brightness field, ordered-dithered into the periwinkle levels of
  * the approved stills on a 10px grid. Every frame comes from its time alone, so scrubbing back
  * redraws exactly what was there. The first chapter is the approved still itself, read tile by
- * tile, so the rest frame matches it.
+ * tile, so the rest frame matches it. The later chapters draw inside one box, clear of the copy.
  */
 const TILE = 10;
 /** Tile edge per level, in CSS px, measured from the still. Level 0 is the page ground and draws nothing. */
@@ -18,6 +18,8 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(value =
 const DISSOLVE = 0.45;
 /** How fast the still's streaks drift, in tiles per second. */
 const DRIFT = 5;
+/** Clear space between the copy and the art, in CSS px. */
+const CLEARANCE = 48;
 const starts = chapters.map(({ start }) => start);
 
 const smooth = (from: number, to: number, value: number) => {
@@ -25,61 +27,82 @@ const smooth = (from: number, to: number, value: number) => {
   return k * k * (3 - 2 * k);
 };
 const bump = (value: number, width: number) => Math.exp(-(value * value) / (width * width));
-
-/** A frame point: `x` and `y` over the whole stage, `u` and `v` over the art box beside the headline. */
-interface Point { x: number; y: number; u: number; v: number; ratio: number }
-/** Brightness at a point, for chapter progress `p` and film time `t`. */
-type Field = (point: Point, p: number, t: number) => number;
-
-const blocks: Field = ({ u, v }, p) => {
-  const row = Math.floor(v * 3);
-  if (row < 0 || row > 2 || v * 3 - row > 0.72) return 0;
-  const edge = -0.1 + 1.15 * smooth(0.1 + row * 0.16, 0.66 + row * 0.16, p);
-  return u < edge || u > 1 ? 0 : 0.34 + 0.2 * u + 0.6 * bump(u - edge, 0.07);
+/** A fixed pseudo-random value (0–1) for a cell. */
+const grain = (a: number, b: number) => {
+  const value = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return value - Math.floor(value);
 };
 
-const glyphs = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
-const numbers: Field = ({ u, v, ratio }, p) => {
-  const count = 1 + p * 8;
-  // Each digit holds, then rolls up to the next one.
-  const roll = smooth(0.55, 1, count % 1);
-  const cell = Math.min(ratio / 7, 0.2);
-  const column = Math.floor(((u - 0.5) * ratio) / cell + 3.5);
-  const line = v / cell + (column > 3 ? roll * 6 : 0);
-  if (column < 0 || column > 6 || column === 3 || v < 0 || v > cell * 5) return 0;
-  const digit = column > 3 ? Math.min(9, Math.floor(count) + (line >= 6 ? 1 : 0)) : 0;
-  const row = Math.floor(line % 6);
-  if (row > 4 || glyphs[digit][row * 3 + (column % 4)] !== '1') return 0;
-  return 0.92 - 0.6 * v;
+/** The art box, in tiles. */
+interface Box { columns: number; rows: number }
+/** Brightness at a tile of the art box, for chapter progress `p` and film time `t`. */
+type Field = (column: number, row: number, box: Box, p: number, t: number) => number;
+
+/** Three lines uncovered by retracting blocks. */
+const blocks: Field = (column, row, box, p) => {
+  const line = Math.floor(box.rows / 3);
+  const index = Math.floor(row / line);
+  if (index > 2 || row % line >= Math.round(line * 0.72)) return 0;
+  const edge = (-0.1 + 1.15 * smooth(0.1 + index * 0.16, 0.66 + index * 0.16, p)) * box.columns;
+  const across = column / box.columns;
+  if (column < edge) return across < [0.94, 0.7, 0.82][index] ? 0.3 : 0;
+  return 0.34 + 0.2 * across + 0.6 * bump((column - edge) / box.columns, 0.07);
 };
 
-const shapes: Field = ({ u, v, ratio }, p) => {
-  const dx = Math.abs((u - 0.5) * ratio);
-  const dy = Math.abs(v - 0.5);
+/** Columns of tiles on a drum: each rolls at its own speed, then settles. No digits. */
+const numbers: Field = (column, row, box, p) => {
+  const pitch = 7;
+  const reels = Math.floor((box.columns + 1) / pitch);
+  const inset = Math.floor((box.columns - reels * pitch + 1) / 2);
+  const reel = Math.floor((column - inset) / pitch);
+  if (column < inset || reel >= reels || (column - inset) % pitch === pitch - 1) return 0;
+  const travel = Math.round((9 + reel * 4) * 5 * smooth(0, 0.6 + (0.4 * reel) / reels, p));
+  const at = row + travel;
+  if (at % 5 === 4) return 0;
+  const turn = (row + 0.5) / box.rows * 2 - 1;
+  return (0.22 + 0.78 * grain(reel, Math.floor(at / 5))) * (1 - turn * turn) ** 0.8;
+};
+
+/** A circle morphs to a square while a ring leaves it. */
+const shapes: Field = (column, row, box, p) => {
+  const reach = Math.min(box.columns, box.rows) / 2;
+  const dx = Math.abs(column + 0.5 - box.columns / 2) / reach;
+  const dy = Math.abs(row + 0.5 - box.rows / 2) / reach;
   const power = 2 + 8 * smooth(0.25, 0.75, p);
-  const reach = (dx ** power + dy ** power) ** (1 / power);
-  const body = 0.26 + 0.08 * p;
-  const ring = bump(Math.hypot(dx, dy) - 0.2 - 0.75 * p, 0.05) * (1 - 0.75 * p);
-  return Math.max(reach < body ? 0.3 + 0.7 * (reach / body) ** 3 : 0, ring);
+  const body = ((dx ** power + dy ** power) ** (1 / power)) / (0.46 + 0.2 * p);
+  const ring = bump(Math.hypot(dx, dy) - 0.6 - 0.32 * p, 0.07) * (1 - 0.8 * p);
+  return Math.max(body < 1 ? 0.3 + 0.7 * body ** 3 : 0, ring);
 };
 
-const panel: Field = ({ u, v, ratio }, p) => {
-  const open = smooth(0, 0.3, p);
-  if (u < 0 || u > 1 || v < 0 || v > 0.2 + 0.8 * open) return 0;
-  const edge = Math.min(u * ratio, (1 - u) * ratio, v, 0.2 + 0.8 * open - v);
-  if (edge < 0.022) return 0.72;
-  if (v < 0.13) return 0.4;
-  const row = Math.floor((v - 0.2) / 0.2);
-  const inRow = (v - 0.2) / 0.2 - row;
-  const length = [0.8, 0.56, 0.7, 0.4][row] * smooth(0.2 + row * 0.13, 0.5 + row * 0.13, p);
-  if (row >= 0 && row < 4 && inRow < 0.5 && u > 0.07 && u < 0.07 + length) return 0.5 + 0.5 * bump(u - 0.07 - length, 0.08);
-  return 0.1;
+/** A window opens and its lines write on. */
+const panel: Field = (column, row, box, p) => {
+  const height = Math.max(8, Math.round(box.rows * (0.24 + 0.76 * smooth(0, 0.3, p))));
+  if (row >= height) return 0;
+  if (column === 0 || row === 0 || column === box.columns - 1 || row === height - 1) return 0.74;
+  const bar = Math.max(3, Math.round(box.rows * 0.11));
+  if (row <= bar) return row === bar ? 0.5 : 0.3;
+  const line = Math.max(4, Math.round((box.rows - bar) / 4.6));
+  const index = Math.floor((row - bar - 2) / line);
+  const within = (row - bar - 2) - index * line;
+  if (row < bar + 2 || index > 3 || within >= line / 2 || row > height - 3) return 0.1;
+  const end = 3 + (box.columns - 6) * [1, 0.66, 0.84, 0.5][index] * smooth(0.2 + index * 0.13, 0.5 + index * 0.13, p);
+  return column >= 3 && column < end ? 0.46 + 0.5 * bump(column - end, 3) : 0.1;
 };
 
-const ending: Field = ({ x, y }, p, t) => {
-  const side = Math.min(x, 1 - x) + 0.05 * Math.sin(y * 7 + t);
-  const rise = smooth(0, 0.7, p);
-  return rise * Math.max(bump(side, 0.13), 0.75 * bump(Math.min(y, 1 - y), 0.09)) * (0.8 + 0.2 * Math.sin(y * 18 - t * 2));
+/** The frame narrows to a 16:9 card, crossed by the still's slanted light. */
+const ending: Field = (column, row, box, p, t) => {
+  const height = Math.round(box.rows + (box.columns * 9 / 16 - box.rows) * smooth(0, 0.45, p));
+  const top = Math.floor((box.rows - height) / 2);
+  const y = row - top;
+  if (y < 0 || y >= height) return 0;
+  if (column === 0 || y === 0 || column === box.columns - 1 || y === height - 1) return 0.74;
+  const lit = smooth(0.1, 0.8, p);
+  const slant = column / box.columns + (0.16 * y) / height;
+  const streak = (at: number, reach: number) => {
+    const gap = slant - at - 0.02 * Math.sin(y * 0.5 + t * 2);
+    return gap < 0 ? bump(gap, 0.03) : Math.exp(-gap / reach);
+  };
+  return 0.1 + lit * Math.max(0.85 * streak(0.32, 0.12), streak(0.86, 0.16));
 };
 
 /** The first chapter has no field: it is the still, drifting. */
@@ -117,8 +140,11 @@ function readStill(image: HTMLImageElement, levels: number[][]) {
   return { light, glow };
 }
 
+/** Where the copy is on the frame, in CSS px: the art stays right of it, or above it on a tall frame. */
+export interface Copy { right: number; top: number; inset: number }
+
 export interface Ground {
-  resize(): void;
+  resize(copy: Copy): void;
   draw(time: number): void;
 }
 
@@ -152,13 +178,11 @@ export async function createGround(canvas: HTMLCanvasElement, stillUrl: string):
   let scale = 1;
   /** Where the grid starts, so its tiles sit on the centred still's tiles. */
   let origin = { x: 0, y: 0, column: 0, row: 0 };
-  let points: Point[] = [];
-  /** How much light each tile may carry, so the headline and the ruler stay readable. */
-  let mask = new Float32Array(0);
+  let box = { left: 0, top: 0, columns: 0, rows: 0 };
   let image = glow.createImageData(1, 1);
   let last = -1;
 
-  const resize = () => {
+  const resize = (copy: Copy) => {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     scale = Math.min(2, devicePixelRatio || 1);
@@ -174,20 +198,15 @@ export async function createGround(canvas: HTMLCanvasElement, stillUrl: string):
     glowCanvas.width = columns;
     glowCanvas.height = rows;
     image = glow.createImageData(columns, rows);
-    const portrait = width < height;
-    const box = portrait ? { left: 0.08, top: 0.06, width: 0.84, height: 0.36 } : { left: 0.6, top: 0.12, width: 0.35, height: 0.54 };
-    const ratio = (box.width * width) / (box.height * height);
-    points = [];
-    mask = new Float32Array(columns * rows);
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < columns; c++) {
-        const x = (origin.x + (c + 0.5) * TILE) / width;
-        const y = (origin.y + (r + 0.5) * TILE) / height;
-        points.push({ x, y, u: (x - box.left) / box.width, v: (y - box.top) / box.height, ratio });
-        const copy = portrait ? smooth(0.4, 0.52, y) : smooth(0.16, 0.3, y) * (1 - smooth(0.46, 0.66, x));
-        mask[r * columns + c] = (1 - 0.9 * copy) * (1 - 0.96 * smooth(0.74, 0.88, y));
-      }
-    }
+
+    // Whole tiles only, so every edge of a shape lands on the grid.
+    const tall = width < height;
+    const from = { x: tall ? copy.inset : copy.right + CLEARANCE, y: tall ? copy.inset : height * 0.12 };
+    const size = { x: width - copy.inset - from.x, y: tall ? copy.top - CLEARANCE - from.y : height * 0.54 };
+    box.left = Math.ceil((from.x - origin.x) / TILE);
+    box.columns = Math.max(0, Math.floor((from.x + size.x - origin.x) / TILE) - box.left);
+    box.rows = Math.max(0, Math.min(Math.floor(size.y / TILE), Math.round(box.columns * 1.1)));
+    box.top = Math.round((from.y + size.y / 2 - origin.y) / TILE - box.rows / 2);
     last = -1;
   };
 
@@ -212,20 +231,23 @@ export async function createGround(canvas: HTMLCanvasElement, stillUrl: string):
     const paths = SIZES.map(() => new Path2D());
     const data = image.data;
 
-    for (let i = 0; i < points.length; i++) {
+    for (let i = 0; i < columns * rows; i++) {
       const row = Math.floor(i / columns);
       const column = i - row * columns;
+      const x = column - box.left;
+      const y = row - box.top;
+      const inside = x >= 0 && x < box.columns && y >= 0 && y < box.rows;
       let light = 0;
       let haze = 0;
       for (const { chapter, progress, share } of parts) {
         const field = fields[chapter];
-        if (field) {
-          const value = clamp(field(points[i], progress, time)) * mask[i] * share;
-          light += value;
-          haze += value * 0.43;
-        } else {
+        if (!field) {
           light += drift(still.light, column, row, time) * share;
           haze += drift(still.glow, column, row, time) * share;
+        } else if (inside) {
+          const value = clamp(field(x, y, box, progress, time)) * share;
+          light += value;
+          haze += value * 0.43;
         }
       }
       const level = Math.min(TOP, Math.floor(light * TOP + BAYER[(row & 3) * 4 + (column & 3)]));
@@ -234,8 +256,8 @@ export async function createGround(canvas: HTMLCanvasElement, stillUrl: string):
       data[i * 4 + 2] = levels[2][2];
       data[i * 4 + 3] = haze * 255;
       if (level > 0) {
-        const inset = (TILE - SIZES[level]) / 2;
-        paths[level].rect(origin.x + column * TILE + inset, origin.y + row * TILE + inset, SIZES[level], SIZES[level]);
+        const gap = (TILE - SIZES[level]) / 2;
+        paths[level].rect(origin.x + column * TILE + gap, origin.y + row * TILE + gap, SIZES[level], SIZES[level]);
       }
     }
 

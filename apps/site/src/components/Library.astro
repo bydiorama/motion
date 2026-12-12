@@ -8,6 +8,12 @@ const examples = [
   { id: 'styles', nav: 'Styles', lead: 'Motion styles', tail: 'that set the pace', body: 'Styles define the pace, density and choice of moves. A clean explainer leaves more room for each idea than a dark showcase.', cta: 'Compare styles', href: links.styles },
   { id: 'footage', nav: 'Product footage', lead: 'Product footage', tail: 'from a live page', body: 'motion capture takes a still of each section of a page, and motion record films a live page frame by frame. Rigs then set it in a browser window, a layer stack or on a plane the camera moves over.', cta: 'Capture and recording', href: links.capture },
 ];
+/** A still of the style list, with one style chosen. */
+const styles = [
+  { name: 'editorial-type', length: '30–45 s', note: '' },
+  { name: 'dark-showcase', length: '35–50 s', note: 'Cinematic, dense, confident.' },
+  { name: 'kinetic-poster', length: '6–10 s', note: '' },
+];
 ---
 <Section id="library">
   <SectionHeading id="library" lead="Reusable parts" tail="for every scene" description="The catalogue lists what a film can use. Moves animate layers, stories set the structure, styles set the pace, and rigs frame product footage." />
@@ -17,14 +23,20 @@ const examples = [
     </nav>
     <div class="library-rows">
       {examples.map(({ id, lead, tail, body, cta, href }) => (
-        <article class:list={['library-example', 'library-example--' + id]} id={'library-' + id} data-library-row={id}>
+        <article class:list={['library-example', 'library-example--' + id]} id={'library-' + id} data-library-row={id} data-reveal>
           <div class="library-example__copy"><h3>{lead}<br /><span class="quiet">{tail}</span></h3><p>{body}</p><a class="underlink" href={href}>{cta}</a></div>
           <div class="library-example__ground">
             {id === 'moves' && <div class="specimen"><code>transition/slant-wipe</code><p>A slanted edge cuts across the frame, uncovering the next scene; the old one drifts back.</p>
               <dl><div><dt>duration</dt><dd><b>0.6 s</b><span>0.4–0.9</span></dd></div><div><dt>slant</dt><dd><b>20%</b><span>0–40</span></dd></div><div><dt>drift</dt><dd><b>8%</b><span>0–15</span></dd></div><div><dt>direction</dt><dd><b>left</b><span>left, right</span></dd></div></dl></div>}
             {id === 'stories' && <div class="specimen"><code>narrative/feature-announcement</code><p>For one new capability.</p>
               <dl><div><dt>length</dt><dd><b>18–25 s</b></dd></div><div><dt>beats</dt><dd><b>7</b><span>headline … end</span></dd></div><div><dt>fits</dt><dd><b>clean-explainer</b></dd></div></dl></div>}
-            {id === 'styles' && <div class="specimen"><dl><div><dt>› editorial-type</dt><dd>30–45 s</dd></div><div><dt>› dark-showcase</dt><dd>35–50 s</dd></div><div><dt>Cinematic, dense, confident.</dt></div><div><dt>› kinetic-poster</dt><dd>6–10 s</dd></div></dl></div>}
+            {id === 'styles' && <ul class="style-list">
+              {styles.map(({ name, length, note }) => (
+                <li class:list={['style-list__row', note && 'style-list__row--chosen']}>
+                  <code>{name}</code><span>{length}</span>{note && <p>{note}</p>}
+                </li>
+              ))}
+            </ul>}
             {id === 'footage' && <div class="specimen"><p class="specimen__bar"><span>~/launch</span><span>30 fps</span></p><code>$ motion record http://localhost:5173<br />&nbsp; --duration 4 --fps 30 --out footage.mp4</code><p class="mono">✓ 120 frames, frame-exact<br />→ footage.mp4 on rig/footage-plane</p></div>}
           </div>
         </article>

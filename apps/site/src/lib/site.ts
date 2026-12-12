@@ -1,5 +1,6 @@
 import { media, number } from './content';
 import { filmstrip } from './filmstrip';
+import { createPictureSwap, reduced, reveals, swapText } from './motion';
 import { clamp, nearestSnap, readingProgress } from './position';
 
 const mobile = matchMedia('(max-width: 800px)');
@@ -46,7 +47,7 @@ function rail() {
   const track = root?.querySelector<HTMLElement>('[data-rail-track]');
   const prev = root?.querySelector<HTMLButtonElement>('[data-rail-prev]');
   const next = root?.querySelector<HTMLButtonElement>('[data-rail-next]');
-  const counter = root?.querySelector<HTMLOutputElement>('[data-rail-count]');
+  const counter = root?.querySelector<HTMLElement>('[data-rail-number]');
   const controls = root?.querySelector<HTMLElement>('[data-rail-controls]');
   if (!root || !track || !prev || !next || !counter || !controls) return;
   const cards = [...track.querySelectorAll<HTMLElement>('[data-rail-card]')];
@@ -61,7 +62,7 @@ function rail() {
     const current = nearestSnap(offsets, track.scrollLeft);
     if (current === active) return;
     active = current;
-    counter.value = number(active) + ' / ' + String(cards.length).padStart(2, '0');
+    swapText(counter, number(active));
     prev.setAttribute('aria-disabled', String(active === 0));
     next.setAttribute('aria-disabled', String(active === cards.length - 1));
   };
@@ -70,13 +71,24 @@ function rail() {
     offsets = cards.map(card => card.getBoundingClientRect().left - first);
     refresh();
   };
-  const go = (index: number) => track.scrollTo({ left: offsets[clamp(index, 0, cards.length - 1)], behavior: 'instant' });
-  next.addEventListener('click', () => go(active + 1));
-  prev.addEventListener('click', () => go(active - 1));
-  track.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(refresh); }, { passive: true });
+  // While the rail is still travelling, a second press counts on from where it is heading.
+  let heading: number | null = null;
+  let resting: ReturnType<typeof setTimeout>;
+  const from = () => heading ?? active;
+  const go = (index: number) => {
+    heading = clamp(index, 0, cards.length - 1);
+    track.scrollTo({ left: offsets[heading], behavior: reduced.matches ? 'instant' : 'smooth' });
+  };
+  next.addEventListener('click', () => go(from() + 1));
+  prev.addEventListener('click', () => go(from() - 1));
+  track.addEventListener('scroll', () => {
+    clearTimeout(resting);
+    resting = setTimeout(() => { heading = null; }, 120);
+    if (!frame) frame = requestAnimationFrame(refresh);
+  }, { passive: true });
   track.addEventListener('keydown', event => {
     if (event.target !== track) return;
-    const destinations = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: cards.length - 1 };
+    const destinations = { ArrowLeft: from() - 1, ArrowRight: from() + 1, Home: 0, End: cards.length - 1 };
     const index = destinations[event.key as keyof typeof destinations];
     if (index !== undefined) {
       event.preventDefault();
@@ -94,12 +106,13 @@ function themePreview() {
   const setting = root?.querySelector('[data-theme-setting]');
   const caption = root?.querySelector('[data-theme-caption]');
   if (!root || !image || !setting || !caption) return;
+  const show = createPictureSwap(image);
   for (const input of root.querySelectorAll<HTMLInputElement>('input[type=radio]')) {
     input.disabled = false;
     input.addEventListener('change', () => {
-      image.src = media(input.value);
-      setting.textContent = '"theme": ' + input.dataset.setting;
-      caption.textContent = input.dataset.caption ?? '';
+      show(media(input.value));
+      swapText(setting, '"theme": ' + input.dataset.setting);
+      swapText(caption, input.dataset.caption ?? '');
     });
   }
 }
@@ -116,13 +129,13 @@ function copyActions() {
       clearTimeout(timer);
       try {
         await navigator.clipboard.writeText(button.dataset.copy ?? '');
-        feedback.textContent = 'Copied';
+        swapText(feedback, 'Copied');
         if (status) status.textContent = 'Copied to clipboard.';
       } catch {
-        feedback.textContent = feedback === button ? 'Copy failed' : 'Retry';
+        swapText(feedback, 'Retry');
         if (status) status.textContent = 'Could not copy to clipboard. Check browser permissions and try again.';
       }
-      timer = setTimeout(() => { feedback.textContent = label; if (status) status.textContent = ''; }, 2000);
+      timer = setTimeout(() => { swapText(feedback, label ?? ''); if (status) status.textContent = ''; }, 2000);
     });
   }
 }
@@ -132,3 +145,4 @@ rail();
 filmstrip();
 themePreview();
 copyActions();
+reveals();

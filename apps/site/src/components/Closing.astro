@@ -20,7 +20,7 @@ const faq = [
 ---
 <Section id="craft">
   <SectionHeading id="craft" lead="Motion rules" tail="from studio work" />
-  <div class="craft-details">
+  <div class="craft-details" data-reveal>
     <div class="craft-details__intro">
       <p>The craft guide defines curves, holds and transitions. <code>motion pace</code> flags rhythm problems. <code>motion check</code> tests whether sampled frames repeat.</p>
       <a class="pill pill--small pill--neutral" href={links.craft}>Craft guide <Icon name="ArrowRight" /></a>
@@ -32,7 +32,7 @@ const faq = [
       </ol>
     </div>
   </div>
-  <div class="craft-statement">
+  <div class="craft-statement" data-reveal>
     <p>Diorama has spent ten years designing brands and products with founders and startups in finance, tech and real estate.<br /><span>That work shaped our motion craft guide.</span></p>
     <p>Diorama, the design team behind Motion</p>
   </div>
@@ -42,20 +42,20 @@ const faq = [
     <SectionHeading id="questions" lead="Setup" tail="and compatibility" />
     <dl>{requirements.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
   </div>
-  <div class="questions">{faq.map(([question, answer]) => <div><h3>{question}</h3><p>{answer}</p></div>)}</div>
+  <div class="questions">{faq.map(([question, answer]) => <div data-reveal><h3>{question}</h3><p>{answer}</p></div>)}</div>
 </Section>
 <Section id="install">
-  <div class="install-head"><h2 id="install-title">Install Motion</h2><p>Both routes use the same film format and local renderer.</p></div>
+  <div class="install-head" data-reveal><h2 id="install-title">Install Motion</h2><p>Both routes use the same film format and local renderer.</p></div>
   <div class="install-routes">
     {installRoutes.map(({ title, description, command }, index) => {
       const marketplace = command.indexOf(' --marketplace ');
       const commandId = 'install-command-' + index;
       return (
-        <article class="install-route">
+        <article class="install-route" data-reveal style={`--group: ${index}`}>
           <h3>{title}</h3><p>{description}</p>
           <button type="button" class="install-route__command" aria-label={'Copy ' + title + ' command'} aria-describedby={commandId} data-copy={command} disabled>
             <code id={commandId}>{marketplace === -1 ? command : <>{command.slice(0, marketplace)}{' '}<span class="install-route__marketplace">{command.slice(marketplace + 1)}</span></>}</code>
-            <span class="install-route__copy" data-copy-label aria-hidden="true">Copy</span>
+            <span class="install-route__copy" aria-hidden="true"><span data-copy-label>Copy</span></span>
           </button>
         </article>
       );

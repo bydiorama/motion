@@ -1,11 +1,12 @@
 import { media, number, sections } from './content';
 import { createGround, type Ground } from './ground';
+import { pointOut, reduced } from './motion';
 import { chapters, HANDOVER, OPENING_SECONDS, openingTime, pinPlan, REST_SECONDS, timecode } from './opening';
 import { activeChapter, clamp, readingProgress, spread } from './position';
 
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const mobile = matchMedia('(max-width: 800px)');
-const canPin = matchMedia('(min-height: 700px), (max-width: 800px) and (min-height: 560px)');
+/** Both frames fit above this height; on a shorter screen they follow each other as stills. */
+const canPin = matchMedia('(min-height: 640px), (max-width: 800px) and (min-height: 600px)');
 const at = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
 const chapterStarts = chapters.map(({ start }) => start);
 /** The least share of the page ruler a chapter label needs, so short chapters do not touch. */
@@ -171,8 +172,20 @@ export function filmstrip() {
     dock.toggleAttribute('data-open', visible);
   };
 
-  /* The page ruler. The pin is part of the intro, so it does not move the page playhead. */
-  const reading = (y: number) => y - clamp(y - start, 0, run);
+  /** The headline's real text box, on the opening: the ground keeps its art clear of it. */
+  const copyBox = () => {
+    const frameBox = opening.getBoundingClientRect();
+    const scene = openTitle.parentElement!;
+    const text = document.createRange();
+    text.selectNodeContents(openTitle);
+    return {
+      right: text.getBoundingClientRect().right - frameBox.left,
+      top: scene.getBoundingClientRect().top - frameBox.top,
+      inset: parseFloat(getComputedStyle(scene).paddingLeft),
+    };
+  };
+
+  /* The page ruler. The pin is part of the intro, so playing the opening moves the page playhead too. */
   const page = follower(value => dock.style.setProperty('--at', value.toFixed(5)));
   const pageSpot = (y: number) => {
     const index = activeChapter(starts, y);
@@ -197,16 +210,17 @@ export function filmstrip() {
     }
 
     const position = scrollY + 2;
-    const index = activeChapter(starts, reading(position));
+    const index = activeChapter(starts, position);
     if (index !== section) {
       section = index;
+      chapterNodes.forEach((node, i) => node.toggleAttribute('data-current', i === index));
       readout.textContent = number(index) + ' ' + sections[index][1].toLowerCase();
       dockLinks.forEach((link, i) => {
         if (i === index) link.setAttribute('aria-current', 'location');
         else link.removeAttribute('aria-current');
       });
     }
-    const spot = pageSpot(reading(scrollY));
+    const spot = pageSpot(scrollY);
     if (reduced.matches) page.jump(spot);
     else page.to(spot);
     const libraryIndex = activeChapter(libraryStarts, position + 40);
@@ -232,7 +246,7 @@ export function filmstrip() {
       start = at(intro) - header;
       const progress = pinProgress();
       if (!wasPinned) setAfter(progress >= HANDOVER, true);
-      ground?.resize();
+      ground?.resize(copyBox());
       intro.toggleAttribute('data-live', Boolean(ground));
       if (!leadIn) film.jump(openingTime(progress));
       if (!requested) {
@@ -240,7 +254,7 @@ export function filmstrip() {
         createGround(canvas, media('hero.png')).then(created => {
           ground = created;
           if (!ground || !pinned) return;
-          ground.resize();
+          ground.resize(copyBox());
           intro.setAttribute('data-live', '');
           // A reader who has already settled on the page should not see it start over.
           if (scrollY < 2 && performance.now() < 2500) playLeadIn();
@@ -260,11 +274,11 @@ export function filmstrip() {
       film.jump(REST_SECONDS);
     }
     normalEnd = at(ending);
-    // The stage stays put while it is pinned, so measure the chapters in reading order.
-    starts = chapterNodes.map((node, i) => i === 0 ? 0 : at(node) - run);
-    pageEnd = root.scrollHeight - innerHeight - run;
+    starts = chapterNodes.map((node, i) => i === 0 ? 0 : at(node));
+    pageEnd = root.scrollHeight - innerHeight;
+    // Labels are spaced by how long each chapter looks, so the pin does not stretch the intro.
     const length = root.scrollHeight - run;
-    spots = spread(starts.map(value => value / length), LABEL_GAP);
+    spots = spread(starts.map((value, i) => i === 0 ? 0 : (value - run) / length), LABEL_GAP);
     dockLinks.forEach((link, i) => {
       const item = link.parentElement!;
       item.style.setProperty('--from', spots[i].toFixed(5));
@@ -288,9 +302,25 @@ export function filmstrip() {
     openTitle.focus({ preventScroll: true });
   });
 
-  // Use native fragment navigation elsewhere, including back/forward and deep links.
-  if (location.hash === '#intro-end') {
+  // Tune and Notes land on their part of the example file and light it for a moment.
+  for (const tool of dock.querySelectorAll<HTMLAnchorElement>('[data-dock-tool]')) {
+    tool.addEventListener('click', event => {
+      const target = document.getElementById(tool.hash.slice(1));
+      if (!target) return;
+      event.preventDefault();
+      target.scrollIntoView({ block: 'center', behavior: reduced.matches ? 'instant' : 'smooth' });
+      target.focus({ preventScroll: true });
+      pointOut(target);
+    });
+  }
+
+  // Use native fragment navigation elsewhere, including back/forward. A link from outside is
+  // placed before the pin adds its length, so a fresh visit is put on its chapter again.
+  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  const landing = visit?.type === 'navigate' && location.hash ? document.getElementById(location.hash.slice(1)) : null;
+  if (landing) {
     const land = () => {
+      if (landing !== ending) return landing.scrollIntoView({ behavior: 'instant' });
       window.scrollTo({ top: pinned ? handoverTop() : normalEnd, behavior: 'instant' });
       if (pinned) film.jump(OPENING_SECONDS);
       endTitle.focus({ preventScroll: true });

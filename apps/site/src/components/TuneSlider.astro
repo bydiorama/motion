@@ -1,0 +1,27 @@
+---
+interface Props {
+  /** The tuned hold, in seconds. */
+  value: number;
+  /** The film's own value, marked where it was. */
+  from?: number;
+}
+const { value, from } = Astro.props;
+// Thirty ticks a second, from 0.2 s to 1.8 s; every sixth is longer.
+const step = 251 / 48;
+const x = (tick: number) => Number((3 + tick * step).toFixed(2));
+const tick = (seconds: number) => Math.round(seconds * 30 - 6);
+const handle = tick(value);
+const ticks = Array.from({ length: 49 }, (_, i) => {
+  const long = i % 6 === 0;
+  const played = i < handle;
+  const [top, bottom] = played ? (long ? [9, 27] : [11, 25]) : long ? [12, 24] : [14, 22];
+  return { x: x(i), top, bottom, played, opacity: played ? 0.3 + 0.7 * (i / handle) : long ? 0.4 : 0.22 };
+}).filter((_, i) => i !== handle);
+---
+<svg class="tune-slider" viewBox="0 0 257 36" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  {ticks.map(({ x, top, bottom, played, opacity }) => (
+    <line class:list={[played && 'tune-slider__played']} x1={x} x2={x} y1={top} y2={bottom} opacity={opacity.toFixed(2)} vector-effect="non-scaling-stroke" />
+  ))}
+  {from !== undefined && <line class="tune-slider__from" x1={x(tick(from))} x2={x(tick(from))} y1="7" y2="29" vector-effect="non-scaling-stroke" />}
+  <line class="tune-slider__handle" x1={x(handle)} x2={x(handle)} y1="6" y2="30" vector-effect="non-scaling-stroke" />
+</svg>

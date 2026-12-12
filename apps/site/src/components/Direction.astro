@@ -1,7 +1,8 @@
 ---
-import Ruler from './Ruler.astro';
+import Icon from './Icon.astro';
 import Section from './Section.astro';
 import SectionHeading from './SectionHeading.astro';
+import TuneSlider from './TuneSlider.astro';
 const exampleSource = String.raw`{
   "id": "blocks",
   "intent": "Lines uncovered by retracting blocks.",
@@ -10,13 +11,12 @@ const exampleSource = String.raw`{
     {
       "id": "lines",
       "use": "type/block-reveal",
-      "props": {
-        "text": "Brand.\nProduct.\nMotion.",
-        "accent": ["motion"]
-      }
+      "props": { "text": "Brand.\nProduct.\nMotion.",
+                 "accent": ["motion"] }
     }
   ],`;
 const note = 'Hold the three lines a beat longer before the slant wipe.';
+const holds = [{ label: 'blocks.hold', value: 1.2, from: 0.8 }, { label: 'open.hold', value: 0.6 }, { label: 'ui.hold', value: 1 }];
 const tuneExample = {
   set: { 'scenes.blocks.hold': 1.2, 'scenes.open.hold': 0.6, 'scenes.ui.hold': 1 },
   notes: [{ id: 'hold-lines', t: 3.5, scene: 'blocks', layer: 'lines', text: note, status: 'open' }],
@@ -25,9 +25,9 @@ const tuneExample = {
 <Section id="direction">
   <SectionHeading id="direction" lead="Edits survive" tail="a new cut" description="The film file holds the scenes. A separate tune file holds timing changes and pinned notes. The studio flags overrides whose scene or layer no longer exists." />
   <div class="direction-well" aria-label="Example film excerpt and tune file">
-    <div class="direction-files">
+    <div class="direction-files" data-reveal>
       <figure class="terminal direction-file">
-        <figcaption class="terminal__bar"><span>films/hero.film.json</span><span>● written by the agent</span></figcaption>
+        <figcaption class="terminal__bar"><span>films/hero.film.json</span><span class="owner"><i>●</i> <span class="owner__verb">written </span>by the agent</span></figcaption>
         <div class="direction-file__code">
           <pre><code>{exampleSource}</code></pre>
           <div class="direction-file__tuned"><code>&nbsp; "hold": 0.8,</code><span>tuned to 1.20 s</span></div>
@@ -36,23 +36,32 @@ const tuneExample = {
         <div class="terminal__bar terminal__foot">scene 2 of 6, rewritten on each new cut</div>
       </figure>
       <figure class="terminal direction-file" id="direction-tune" tabindex="-1">
-        <figcaption class="terminal__bar"><span>films/hero.tune.json</span><span><b>●</b> owned by you</span></figcaption>
+        <figcaption class="terminal__bar"><span>films/hero.tune.json</span><span class="owner"><b>●</b> owned by you</span></figcaption>
         <div class="direction-file__detail">
-          <dl class="timing">
-            {[['blocks.hold', '1.20 s'], ['open.hold', '0.60 s'], ['ui.hold', '1.00 s']].map(([label, value]) => (
-              <div><dt>{label}</dt><dd><Ruler /><span>{value}</span></dd></div>
+          <dl class="tune">
+            {holds.map(({ label, value, from }) => (
+              <div class:list={[from !== undefined && 'tune__changed']}>
+                <dt>{label}</dt>
+                <dd>
+                  <TuneSlider value={value} from={from} />
+                  <span class="tune__value">
+                    {from !== undefined && <><Icon name="RefreshCcw" /><s aria-label="was">{from.toFixed(2)}</s></>}
+                    <span class="value-chip">{value.toFixed(2)} s</span>
+                  </span>
+                </dd>
+              </div>
             ))}
-            <div><dt>theme.scheme</dt><dd><span class="scheme-example">Light <strong>Dark</strong></span></dd></div>
-            <div><dt>theme.accent</dt><dd><span class="swatch-demo"></span><span>#2440F0</span></dd></div>
+            <div class="tune__choice"><dt>theme.scheme</dt><dd><span class="segmented"><span>Light</span><strong>Dark</strong></span></dd></div>
+            <div class="tune__choice"><dt>theme.accent</dt><dd><span class="accent-chip"><i class="swatch-demo"></i><code>#2440F0</code></span></dd></div>
           </dl>
           <div id="direction-notes" class="direction-notes" tabindex="-1">
-            <p class="terminal__bar"><span>1 note</span><span>pinned to a moment</span></p>
-            <blockquote><p class="mono"><b>00:03.50</b> blocks.lines</p><p>{note}</p></blockquote>
+            <p class="direction-notes__head"><span>1 note</span><span>pinned to a moment</span></p>
+            <blockquote><p class="mono"><span class="value-chip value-chip--accent">00:03.50</span> blocks.lines</p><p>{note}</p></blockquote>
           </div>
         </div>
         <div class="terminal__bar terminal__foot">
           <span>3 values, 1 note</span>
-          <button type="button" class="pill pill--accent pill--small" aria-label="Copy example tune file" data-copy={JSON.stringify(tuneExample, null, 2)} hidden>Copy tune file</button>
+          <button type="button" class="pill pill--accent pill--small" aria-label="Copy example tune file" data-copy={JSON.stringify(tuneExample, null, 2)} hidden><span data-copy-label>Copy tune file</span></button>
         </div>
       </figure>
     </div>

@@ -12,8 +12,8 @@ const steps = [
 <Section id="workflow">
   <SectionHeading id="workflow" lead="From brief" tail="to local render" description="The studio and renderer read the same film file, so an export starts from the cut you reviewed." />
   <ol class="workflow-steps">
-    {steps.map(([index, command, title, description, kind]) => (
-      <li>
+    {steps.map(([index, command, title, description, kind], i) => (
+      <li data-reveal style={`--group: ${i}`}>
         <div class="workflow-steps__copy"><p class="mono"><b>{index}</b> {command}</p><h3>{title}</h3><p>{description}</p></div>
         <figure class:list={['workflow-well', 'workflow-well--' + kind]} aria-label={title + ' example'}>
           {kind === 'brief' && <div class="terminal">
