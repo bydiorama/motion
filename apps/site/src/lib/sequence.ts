@@ -31,11 +31,18 @@ export interface Sequence {
 }
 
 export type Phase = 'rest' | 'armed' | 'playing' | 'paused' | 'done';
-interface Item { sequence: Sequence; phase: Phase; time: number; used: boolean; asked: boolean; taken: boolean }
-export interface Moment { places: readonly Place[]; view: number; reduced: boolean }
+interface Item { sequence: Sequence; phase: Phase; time: number; seen: boolean; used: boolean; asked: boolean; taken: boolean }
+export interface Moment {
+  places: readonly Place[];
+  /** The height of the screen. */
+  screen: number;
+  /** How much of it, from the top, is clear of the dock. */
+  view: number;
+  reduced: boolean;
+}
 
-/** How much of a stage has to show before it starts: a third of it, or of the screen if it is taller. */
-const START = 1 / 3;
+/** How much of a stage has to show before it starts: its own height, or the view's if it is taller. */
+const START = 0.6;
 /** A long gap between frames, such as a hidden tab, counts as one slow frame. */
 const LONGEST_FRAME = 0.064;
 
@@ -43,7 +50,7 @@ const showing = ({ top, bottom }: Edges, view: number) => Math.max(0, Math.min(b
 const offMiddle = ({ top, bottom }: Edges, view: number) => Math.abs((top + bottom) / 2 - view / 2);
 
 export function createDirector(sequences: readonly Sequence[], onName: (name: string | null) => void = () => {}) {
-  const items: Item[] = sequences.map(sequence => ({ sequence, phase: 'rest', time: sequence.length, used: false, asked: false, taken: false }));
+  const items: Item[] = sequences.map(sequence => ({ sequence, phase: 'rest', time: sequence.length, seen: false, used: false, asked: false, taken: false }));
   let playing: Item | null = null;
   let named: string | null = null;
 
@@ -81,15 +88,21 @@ export function createDirector(sequences: readonly Sequence[], onName: (name: st
     get playing() { return playing !== null; },
 
     /** Arms, starts, pauses and settles for where the page is now. */
-    place({ places, view, reduced }: Moment) {
+    place({ places, screen, view, reduced }: Moment) {
       items.forEach((item, i) => {
         const { stage, scope, off } = places[i];
         const { sequence } = item;
-        const gone = showing(stage, view) === 0;
-        if (showing(scope, view) === 0) item.used = false;
+        const gone = showing(stage, screen) === 0;
         // Reduced motion is the resting frame, at once. Only what the visitor asks for still plays.
         if (off || (reduced && !item.asked)) return settle(item, 'rest');
-        if (!gone) return;
+        if (!gone) {
+          item.seen = true;
+          return;
+        }
+        // Scrolled past, played or not: that was this visit's turn.
+        if (item.seen) item.used = true;
+        item.seen = false;
+        if (showing(scope, screen) === 0) item.used = false;
         if (item.asked || item.taken || item.used || reduced || sequence.manual) return settle(item, 'rest');
         if (item.phase === 'armed') return;
         settle(item, 'rest');
@@ -98,16 +111,19 @@ export function createDirector(sequences: readonly Sequence[], onName: (name: st
         draw(item, 0);
       });
 
-      // One at a time: what the visitor asked for, then whichever is nearest the middle.
+      // One at a time. The one playing keeps its turn while enough of it shows; then it goes to
+      // whichever is nearest the middle of those that show enough.
+      const enough = (item: Item) => {
+        const { stage } = places[items.indexOf(item)];
+        return item.asked || showing(stage, view) >= START * Math.min(stage.bottom - stage.top || 1, view);
+      };
+      if (playing && enough(playing)) return;
       let next: Item | null = null;
       let best = Infinity;
       items.forEach((item, i) => {
-        const { stage } = places[i];
-        const share = showing(stage, view) / Math.min(stage.bottom - stage.top || 1, view);
-        if (item.phase === 'playing' || item.phase === 'paused' || (item.phase === 'armed' && share >= START)) {
-          const distance = item.asked ? -1 : offMiddle(stage, view);
-          if (distance < best) [next, best] = [item, distance];
-        }
+        if ((item.phase !== 'paused' && item.phase !== 'armed') || !enough(item)) return;
+        const distance = offMiddle(places[i].stage, view);
+        if (distance < best) [next, best] = [item, distance];
       });
       if (next) run(next);
       if (!playing) tell(null);

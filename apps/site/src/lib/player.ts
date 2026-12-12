@@ -4,6 +4,8 @@ import { createDirector, type Place, type Sequence } from './sequence';
 /** Plays the page's sequences: one at a time, as their stages reach the screen. */
 export interface StageSequence extends Sequence {
   stage: HTMLElement;
+  /** What moves, when that is several things side by side: they count as one. The stage unless given. */
+  parts?: readonly HTMLElement[];
   /** Where its controls are. Using one hands the stage to the visitor. The stage itself unless given. */
   controls?: HTMLElement;
   /** What has to leave the screen before it plays again. The stage's chapter unless given. */
@@ -23,10 +25,15 @@ export function createPlayer(sequences: readonly StageSequence[]) {
     if (!idle || !named) return;
     idle.hidden = name !== null;
     named.hidden = name === null;
-    if (name !== null) named.lastElementChild!.textContent = name;
+    if (name === null) return;
+    // A command runs; a move or a film plays.
+    named.firstElementChild!.textContent = name.startsWith('motion ') ? 'running' : 'playing';
+    named.lastElementChild!.textContent = name;
   });
+  const dock = document.querySelector<HTMLElement>('[data-dock]');
   const prepared = new Set<StageSequence>();
   let boxes: { stage: [number, number]; scope: [number, number] }[] = [];
+  let clear = 0;
   let frame = 0;
   let looking = 0;
   let last = 0;
@@ -37,7 +44,12 @@ export function createPlayer(sequences: readonly StageSequence[]) {
       const { top, bottom } = element.getBoundingClientRect();
       return [top + scrollY, bottom + scrollY];
     };
-    boxes = sequences.map(({ stage, scope }) => ({ stage: box(stage), scope: box(scope ?? stage.closest<HTMLElement>('.chapter') ?? stage) }));
+    const around = (elements: readonly HTMLElement[]): [number, number] => {
+      const all = elements.map(box);
+      return [Math.min(...all.map(([top]) => top)), Math.max(...all.map(([, bottom]) => bottom))];
+    };
+    clear = innerHeight - (dock?.offsetHeight ?? 0);
+    boxes = sequences.map(({ stage, parts = [stage], scope }) => ({ stage: around(parts), scope: box(scope ?? stage.closest<HTMLElement>('.chapter') ?? stage) }));
     look();
   };
   const look = () => {
@@ -50,7 +62,7 @@ export function createPlayer(sequences: readonly StageSequence[]) {
       prepared.add(sequence);
       Promise.resolve(sequence.prepare?.()).then(lookSoon, () => {});
     });
-    director.place({ places, view, reduced: reduced.matches });
+    director.place({ places, screen: view, view: clear, reduced: reduced.matches });
     if (director.playing && !frame) {
       last = performance.now();
       frame = requestAnimationFrame(step);

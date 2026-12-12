@@ -14,6 +14,7 @@ import { createTiles, levelAt, TOP_LEVEL, type Tiles } from './tiles';
 
 const snap = resolveEase('snap.out');
 const glide = resolveEase('cubic.inOut');
+const travel = resolveEase('sine.inOut');
 const grow = resolveEase('quint.out');
 const even = resolveEase('linear');
 const mix = (from: number, to: number, k: number) => from + (to - from) * k;
@@ -25,14 +26,31 @@ function bring(element: HTMLElement, k: number, rise = 6) {
   element.style.transform = k >= 1 || !rise ? '' : `translateY(${((1 - k) * rise).toFixed(2)}px)`;
 }
 
+/** What has not had its turn yet waits at this strength, so a stage is never an empty panel. */
+const DIM = 0.35;
+const wake = (element: HTMLElement, k: number) => bring(element, mix(DIM, 1, k), 0);
+/** The tiles load as their stage comes near, and the sequence waits for them. */
+const drawn = (...tiles: Tiles[]) => ({
+  prepare: () => Promise.all(tiles.map(each => each.load())).then(() => {}),
+  ready: () => tiles.every(({ still }) => still !== null),
+});
+
 /* Workflow: three windows, left to right. Stacked on a phone, each plays as it arrives. */
-interface Window { length: number; name: string; stage: HTMLElement; seek(time: number): void }
+interface Window { length: number; name: string; stage: HTMLElement; tiles: Tiles; seek(time: number): void }
 
 function workflowWindows(root: HTMLElement): Window[] {
-  const [brief, review, output] = ['brief', 'review', 'export'].map(kind => root.querySelector<HTMLElement>(`[data-workflow-well=${kind}]`)!);
-  const light = (well: HTMLElement, time: number) => {
+  const wells = ['brief', 'review', 'export'].map(kind => root.querySelector<HTMLElement>(`[data-workflow-well=${kind}]`)!);
+  const [brief, review, output] = wells;
+  const ground = getComputedStyle(document.documentElement).backgroundColor;
+  const grounds = ['brief', 'review', 'export'].map((name, i) => createTiles(wells[i], media(name + '.png'), ground));
+  const drawnAt = [NaN, NaN, NaN];
+  /** A window's ground waits at the dim steps of its own colour and comes up as its turn starts. */
+  const light = (well: number, time: number) => {
     const k = progress(time, 0, 0.4, snap);
-    well.style.setProperty('--lit', k >= 1 ? '1' : mix(0.45, 1, k).toFixed(3));
+    if (k === drawnAt[well]) return;
+    drawnAt[well] = k;
+    if (k >= 1) grounds[well].hide();
+    else grounds[well].draw((_, __, level) => level * mix(0.5, 1, k), mix(0.5, 1, k));
   };
 
   const answers = all(brief, '[data-answer]');
@@ -42,14 +60,15 @@ function workflowWindows(root: HTMLElement): Window[] {
   const checks = all(review, '[data-check]');
   const checked = review.querySelector<HTMLElement>('[data-checked]')!;
   const note = review.querySelector<HTMLElement>('.terminal__note')!;
+  const next = all(review, '.terminal__actions a');
   const outputs = all(output, '[data-output]');
   const actions = all(output, '[data-output-actions] > *');
 
   return [
     {
-      stage: brief, name: 'motion wizard', length: 1.6,
+      stage: brief, tiles: grounds[0], name: 'motion wizard', length: 1.6,
       seek(time) {
-        light(brief, time);
+        light(0, time);
         // One press of the arrow key at a time, from the last answer up to the first.
         const last = answers.length - 1;
         const at = answers.slice(1).reduce((row, _, press) => row - progress(time, 0.3 + press * 0.22, 0.12, snap), last);
@@ -59,25 +78,27 @@ function workflowWindows(root: HTMLElement): Window[] {
       },
     },
     {
-      stage: review, name: 'motion preview', length: 1.6,
+      stage: review, tiles: grounds[1], name: 'motion preview', length: 1.6,
       seek(time) {
-        light(review, time);
+        light(1, time);
         checks.forEach((check, i) => {
           const k = progress(time, 0.2 + i * 0.3, 0.2, snap);
           bring(check.querySelector<HTMLElement>('b')!, k, 4);
-          bring(check, mix(0.5, 1, k), 0);
+          wake(check, k);
         });
         const done = progress(time, 1.15, 0.3, snap);
         bring(checked, done, 0);
         bring(note, done, 0);
+        // Dim until the checks are done, and usable all the while.
+        for (const action of next) wake(action, done);
       },
     },
     {
-      stage: output, name: 'motion render', length: 1.5,
+      stage: output, tiles: grounds[2], name: 'motion render', length: 1.5,
       seek(time) {
-        light(output, time);
-        outputs.forEach((file, i) => bring(file, progress(time, 0.2 + i * 0.22, 0.3, snap)));
-        actions.forEach((action, i) => bring(action, progress(time, 0.95 + i * 0.1, 0.4, snap), 0));
+        light(2, time);
+        outputs.forEach((file, i) => wake(file, progress(time, 0.2 + i * 0.22, 0.3, snap)));
+        actions.forEach((action, i) => wake(action, progress(time, 0.95 + i * 0.1, 0.4, snap)));
       },
     },
   ];
@@ -92,11 +113,12 @@ function workflow(): StageSequence[] {
   const starts = windows.map((_, i) => windows.slice(0, i).reduce((sum, { length }) => sum + length, 0));
   return [
     {
-      stage: root, when: beside, length: starts[2] + windows[2].length,
+      stage: root, parts: windows.map(({ stage }) => stage), when: beside, length: starts[2] + windows[2].length,
+      ...drawn(...windows.map(({ tiles }) => tiles)),
       name: time => windows.findLast((_, i) => time >= starts[i])!.name,
       seek: time => windows.forEach(({ seek }, i) => seek(Math.max(0, time - starts[i]))),
     },
-    ...windows.map(({ stage, name, length, seek }) => ({ stage, scope: stage.closest('li')!, when: stacked, name, length, seek })),
+    ...windows.map(({ stage, tiles, name, length, seek }) => ({ stage, scope: stage.closest('li')!, when: stacked, name, length, seek, ...drawn(tiles) })),
   ];
 }
 
@@ -115,7 +137,12 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
   host.className = 'theme-preview__film';
   host.setAttribute('aria-hidden', 'true');
   host.hidden = true;
-  image.parentElement!.append(host);
+  // The scene opens on an empty frame, so its words wait dim and go as the first block grows.
+  const waiting = new Image();
+  waiting.className = 'theme-preview__waiting';
+  waiting.alt = '';
+  waiting.hidden = true;
+  image.parentElement!.append(host, waiting);
   /** `type/block-reveal` on three lines, as long as the library makes it. */
   const SCENE = 2.05;
   const SWEEP = SCENE + 0.5;
@@ -127,6 +154,7 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
     stage: image.parentElement!, controls: root, scope: root.closest<HTMLElement>('.chapter')!, length: LENGTH,
     name: time => time < SWEEP ? 'type/block-reveal' : 'craft-reel',
     async prepare() {
+      waiting.src = start;
       await sweep.prepare(start, end);
       still = true;
       const reel = await loadFilm('craft-reel');
@@ -138,6 +166,9 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
     ready: () => still && film !== null,
     seek(time) {
       host.hidden = time >= SWEEP;
+      const words = DIM * (1 - progress(time, 0, 0.35, even));
+      waiting.hidden = words === 0;
+      waiting.style.opacity = words.toFixed(3);
       if (time < SWEEP) film?.seek(Math.min(time, SCENE + 0.3));
       sweep.hold(start, end, time < SWEEP ? 0 : crossing(clamp((time - SWEEP) / (LENGTH - SWEEP))));
     },
@@ -145,9 +176,6 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
 }
 
 /* Library: each stage plays in its own tiles and ends on its still. */
-/** The tiles load as their stage comes near, and the sequence waits for them. */
-const drawn = (tiles: Tiles) => ({ prepare: () => tiles.load(), ready: () => tiles.still !== null });
-
 function moves(stage: HTMLElement): StageSequence {
   const url = media('library-moves.png');
   const tiles = createTiles(stage, url);
@@ -158,14 +186,17 @@ function moves(stage: HTMLElement): StageSequence {
   tiles.canvas.after(next);
   const params = { slant: 20, drift: 8, direction: 'left' };
   const context = { ease: resolveEase } as unknown as Parameters<typeof slantWipe.apply>[4];
-  const RUN = 2.2;
-  const WIPE = 2.6;
+  /** The bright tile comes to rest at the right edge, and the wipe takes it from there. */
+  const RUN = 1.7;
+  const WIPE = 1.75;
   const CROSS = Number(slantWipe.duration);
   const LENGTH = WIPE + CROSS + 0.4;
   /** The curve's height in each column: the middle of its brightest tiles. */
   let curve: number[] = [];
   const trace = () => {
     const { columns, rows } = tiles.still!;
+    // A column cut by the edge has no whole tiles, so it keeps the height of the one before.
+    let last = rows / 2;
     return Array.from({ length: columns }, (_, column) => {
       let weight = 0;
       let sum = 0;
@@ -174,7 +205,8 @@ function moves(stage: HTMLElement): StageSequence {
         weight += bright;
         sum += bright * row;
       }
-      return weight ? sum / weight : rows / 2;
+      if (weight) last = sum / weight;
+      return last;
     });
   };
   return {
@@ -192,12 +224,12 @@ function moves(stage: HTMLElement): StageSequence {
       // The outgoing frame does not change while it is wiped away.
       if (wiping > 0) return;
       if (!curve.length) curve = trace();
-      const head = mix(-4, curve.length + 4, progress(time, 0, RUN, glide));
+      const head = mix(-4, curve.length - 2, progress(time, 0, RUN, travel));
       tiles.draw((column, row, level) => {
         const behind = head - column;
         const passed = clamp(behind / 3 + 0.5);
         const near = Math.hypot(behind, row - curve[column]);
-        return Math.max(level * mix(0.2, 0.5, passed), near < 3 ? TOP_LEVEL + 0.5 - near * 1.5 : 0);
+        return Math.max(level * mix(DIM, 0.6, passed),near < 3 ? TOP_LEVEL + 0.5 - near * 1.5 : 0);
       }, 0.5);
     },
   };
@@ -244,15 +276,16 @@ function stories(stage: HTMLElement): StageSequence {
       const dim = progress(time, PLAY - 0.3, 0.3, even) * (1 - progress(time, LENGTH - 0.4, 0.4, even));
       tiles.draw((column, row, level) => {
         const bar = owner(column);
-        if (row >= BASE) return level * clamp(line * still.columns - column + 1);
-        if (bar < 0) return level * line;
+        // The chart waits dim and whole; the move draws it over itself.
+        if (row >= BASE) return level * mix(DIM, 1, clamp(line * still.columns - column + 1));
+        if (bar < 0) return level * mix(DIM, 1, line);
         const top = mix(BASE, tops[bar], heights[bar]);
-        const rest = row >= top - 0.5 ? level : 0;
+        const rest = row >= top - 0.5 ? level : level * DIM;
         if (!dim) return rest;
         const lit = bar === current ? rest + 1.2 : rest * 0.6;
         const playhead = Math.abs(column + 0.5 - head) < 0.6 ? 5 : 0;
         return mix(rest, Math.max(lit, playhead), dim);
-      }, line);
+      }, mix(0.5, 1, line));
     },
   };
 }
@@ -319,7 +352,7 @@ function footage(stage: HTMLElement): StageSequence {
   const lines = [...command.childNodes].map(node => node.nodeName === 'BR' ? '\n' : node.textContent).join('');
   const typed = document.createElement('span');
   const rest = document.createElement('span');
-  rest.style.opacity = '0';
+  rest.style.opacity = String(DIM);
   typed.textContent = lines;
   command.replaceChildren(typed, rest);
   command.style.whiteSpace = 'pre-line';
@@ -339,14 +372,14 @@ function footage(stage: HTMLElement): StageSequence {
       const filming = progress(time, FILM, FILMING, even);
       const shot = String(Math.round(frames * filming)).padStart(String(frames).length, ' ');
       if (count.textContent !== shot) count.textContent = shot;
-      bring(result, progress(time, FILM - 0.1, 0.2, snap), 4);
+      wake(result, progress(time, FILM - 0.1, 0.2, snap));
       bring(tick, progress(time, FILM + FILMING, 0.2, snap), 0);
-      bring(output, progress(time, FILM + FILMING + 0.3, 0.3, snap), 4);
+      wake(output, progress(time, FILM + FILMING + 0.3, 0.3, snap));
       if (time >= LENGTH) return tiles.hide();
       const { still } = tiles;
       if (!still) return;
       const turned = progress(time, FILM, FILMING, glide);
-      const shown = progress(time, 0, 0.5, snap);
+      const shown = mix(0.65, 1, progress(time, 0, 0.5, snap));
       const { top, bottom, left, right } = plane;
       tiles.draw((column, row, level) => {
         const down = clamp((row - top) / (bottom - top));

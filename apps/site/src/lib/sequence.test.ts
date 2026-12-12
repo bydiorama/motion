@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createDirector, type Place } from './sequence.ts';
 
 const VIEW = 900;
+const DOCK = 100;
 /** Two 300px stages, 600px apart, each filling its own 400px section. */
 function page(reduced = false, ready = () => true) {
   const times = [NaN, NaN];
@@ -14,7 +15,8 @@ function page(reduced = false, ready = () => true) {
   );
   const state = { scroll: 0, reduced };
   const look = () => director.place({
-    view: VIEW,
+    screen: VIEW,
+    view: VIEW - DOCK,
     reduced: state.reduced,
     places: stages.map((top): Place => ({ stage: { top: top - state.scroll, bottom: top + 300 - state.scroll }, scope: { top: top - 50 - state.scroll, bottom: top + 350 - state.scroll } })),
   });
@@ -24,12 +26,12 @@ function page(reduced = false, ready = () => true) {
   return { director, times, names, state, scroll, play, look };
 }
 
-test('a stage takes its starting state off screen and plays from a third in view', () => {
+test('a stage takes its starting state off screen and plays once 60% of it is clear of the dock', () => {
   const { director, times, scroll, play, names } = page();
   assert.deepEqual(times, [0, 0]);
-  scroll(190);
+  scroll(375);
   assert.equal(director.phase(0), 'armed');
-  scroll(201);
+  scroll(381);
   assert.equal(director.phase(0), 'playing');
   play(1);
   assert.ok(Math.abs(times[0] - 1) < 1e-6);
@@ -54,15 +56,45 @@ test('it plays once a visit, and again only after its whole section has left', (
 });
 
 test('only the one nearest the middle plays; the other waits its turn', () => {
+  const { director, scroll, play } = page();
+  scroll(1100); // Enough of both stages shows, the second nearer the middle.
+  assert.deepEqual([director.phase(0), director.phase(1)], ['armed', 'playing']);
+  scroll(1000); // The first is nearer now, but the second keeps its turn.
+  assert.deepEqual([director.phase(0), director.phase(1)], ['armed', 'playing']);
+  play(2.1);
+  assert.deepEqual([director.phase(0), director.phase(1)], ['playing', 'done']);
+});
+
+test('one that no longer shows enough gives way to one that does', () => {
   const { director, times, scroll, play } = page();
-  scroll(300);
+  scroll(400);
   play(0.5);
-  scroll(1050); // Both stages are on screen, the second nearer the middle.
+  scroll(1190);
   assert.deepEqual([director.phase(0), director.phase(1)], ['paused', 'playing']);
   play(0.5);
   assert.ok(Math.abs(times[0] - 0.5) < 1e-6);
-  play(3.2);
-  assert.deepEqual([director.phase(0), director.phase(1)], ['done', 'done']);
+});
+
+test('a stage scrolled past without playing comes to rest off screen', () => {
+  const { director, times, scroll } = page();
+  scroll(200);
+  scroll(80); // Seen, never enough to start, and its section still shows.
+  assert.equal(director.phase(0), 'rest');
+  assert.equal(times[0], 2);
+  scroll(0);
+  assert.equal(director.phase(0), 'armed');
+});
+
+test('a stage taller than the view starts when it fills 60% of it', () => {
+  let time = NaN;
+  const director = createDirector([{ length: 2, name: 'tall', seek: value => { time = value; } }]);
+  const at = (top: number) => director.place({ screen: 900, view: 800, reduced: false, places: [{ stage: { top, bottom: top + 2000 }, scope: { top, bottom: top + 2000 } }] });
+  at(1000);
+  at(330);
+  assert.equal(director.phase(0), 'armed');
+  at(310);
+  assert.equal(director.phase(0), 'playing');
+  assert.equal(time, 0);
 });
 
 test('scrolling away stops it and puts it back to its start', () => {

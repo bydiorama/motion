@@ -44,6 +44,7 @@
 /* The live film covers the frame as its stills do, in the weight this page sets its headlines in.
    Without a minimum width, WebKit would widen it to the film's own 1920px. */
 .theme-preview__film { --ui-weight-bold: 300; position: absolute; top: 0; left: 50%; width: calc(100% * (459 * 16) / (776 * 9)); min-width: 0; height: 100%; transform: translateX(-50%); }
+.theme-preview__waiting { position: absolute; inset: 0; }
 .theme-preview figcaption { display: flex; justify-content: space-between; gap: 8px; padding: 16px 4px 0; color: var(--film-code); font: 13px / 16px var(--film-mono); white-space: nowrap; }
 .theme-preview figcaption b { margin-left: 16px; color: var(--ui-bg-accent); font-weight: 400; }
 .theme-preview__turn { color: var(--film-quiet); }
@@ -86,12 +87,10 @@
 .workflow-steps__kicker b { color: var(--ui-bg-accent); font-weight: 400; }
 .workflow-steps__copy h3 { font: 550 22px / 28px var(--ui-font-display); letter-spacing: -.02em; }
 .workflow-steps__copy h3 + p { color: var(--film-meta); font: var(--type-body); }
-.workflow-well { position: relative; isolation: isolate; display: grid; justify-items: center; align-items: start; min-height: 300px; padding: var(--ui-space-2xl) min(10.75%, 48px) 24px; border-top: var(--line); }
-/* The ground is its own layer, so a window can light its art while its step plays. */
-.workflow-well::before { content: ''; position: absolute; z-index: -1; inset: 0; background: center / cover no-repeat; opacity: var(--lit, 1); }
-.workflow-well--brief::before { background-image: url('/media/filmstrip/brief.png'); }
-.workflow-well--review::before { background-image: url('/media/filmstrip/review.png'); }
-.workflow-well--export::before { background-image: url('/media/filmstrip/export.png'); }
+.workflow-well { position: relative; isolation: isolate; display: grid; justify-items: center; align-items: start; min-height: 300px; padding: var(--ui-space-2xl) min(10.75%, 48px) 24px; border-top: var(--line); background: center / cover no-repeat; }
+.workflow-well--brief { background-image: url('/media/filmstrip/brief.png'); }
+.workflow-well--review { background-image: url('/media/filmstrip/review.png'); }
+.workflow-well--export { background-image: url('/media/filmstrip/export.png'); }
 /* Glass: a window over a busy ground, so the art moves behind it without reaching the text. */
 .terminal {
   min-width: 0; width: 100%; overflow: hidden; border: 1px solid var(--film-glass-edge); border-radius: 12px; background: var(--film-glass);
