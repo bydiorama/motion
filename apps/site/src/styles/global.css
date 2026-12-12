@@ -9,7 +9,14 @@
   --film-display-muted: #7a8194;
   --film-meta: #9aa0b0;
   --film-quiet: #8a90a0;
+  --film-soft: #a9afbf;
+  --film-dim: #7d8394;
+  --film-faint: #5f6575;
   --film-code: #c3c8d4;
+  --film-bright: #f4f5f7;
+  /* Marks and status dots in the windows. Periwinkle stays for what is active. */
+  --film-mark: #6e83ff;
+  --film-on-accent: #0b1a4f;
   --film-window: #131418;
   /* Windows over a busy ground: their glass, its edge, and the hairlines and fills inside them. */
   --film-glass: #0e0f13b8;
@@ -17,6 +24,11 @@
   --film-glass-edge: #ffffff1f;
   --film-glass-line: #ffffff0f;
   --film-chip: #1a1c24;
+  /* The type the chapters share: two sizes of mono, a lead's body, and a control inside a window. */
+  --type-mono: 13px / 16px var(--film-mono);
+  --type-mono-small: 12px / 16px var(--film-mono);
+  --type-body: 15px / 22px var(--ui-font-body);
+  --type-control: 500 13px / 16px var(--ui-font-body);
   /* The approved stills' 8-bit levels, from the page ground (0) to near white (7). */
   --film-level-0: #0c0d10;
   --film-level-1: #17182e;
@@ -96,6 +108,11 @@ code, .mono { font-family: var(--film-mono); }
   background-image: url('/media/filmstrip/grain.png'), linear-gradient(180deg, #ffffff14, transparent 50%, #0b1a4f1f);
   box-shadow: inset 0 1px 0 #ffffff80, inset 0 -1px 0 #0b1a4f40, 0 1px 2px #00000073;
 }
+/* A control inside a window: drawn at 32px, with a 44px touch area where the pointer is a finger. */
+.pill--window { position: relative; min-height: 32px; padding-inline: 12px; border: 0; border-radius: var(--ui-radius-md); color: var(--film-soft); font: var(--type-control); white-space: nowrap; }
+.pill--window.pill--accent { color: var(--film-on-accent); font-weight: 600; }
+.pill--window.pill--neutral { border: 1px solid #ffffff24; color: #d6d8dd; }
+@media (pointer: coarse), (max-width: 800px) { :is(a, button).pill--window::before { content: ''; position: absolute; inset: -6px 0; } }
 /* One glow a view, on the action the page is for. */
 .pill--on {
   box-shadow: inset 0 1px 0 #ffffff80, inset 0 -1px 0 #0b1a4f40, 0 1px 2px #00000073,
@@ -127,11 +144,13 @@ code, .mono { font-family: var(--film-mono); }
 /* The section bands and uninterrupted outer rails are the page's grid. */
 .chapter-band, .site-header { border-block: var(--line); }
 .chapter-band__inner {
-  position: relative; display: flex; align-items: center; gap: 20px; height: 70px; padding-inline: var(--inset);
-  border-inline: var(--line); color: var(--film-meta); font: 500 11px / 16px var(--film-mono);
-  letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
+  position: relative; display: flex; align-items: center; height: 70px; padding-inline: var(--inset);
+  border-inline: var(--line); color: var(--film-faint); font: 500 11px / 16px var(--film-mono);
+  letter-spacing: .12em; text-transform: uppercase; white-space: pre;
 }
 .chapter-band__inner b { color: var(--ui-text-primary); font-weight: 500; }
+.chapter-band__inner i { color: var(--film-dim); font-style: normal; }
+.chapter-band__inner span { color: var(--film-meta); }
 .chapter-band__inner::before {
   content: ''; position: absolute; left: -1px; width: 2px; height: 16px; background: var(--ui-text-primary);
   transition: transform var(--ui-motion-deliberate), background-color var(--ui-motion-deliberate);
@@ -237,9 +256,13 @@ code, .mono { font-family: var(--film-mono); }
 .ruler--hero .ruler__playhead { bottom: -12px; height: 28px; }
 .ruler--dock .ruler__playhead { bottom: -2px; height: 20px; }
 .ruler--dock .ruler__played { display: none; }
-.ruler--rail { height: 11px; }
-.ruler--rail .ruler__played { opacity: .6; }
-.ruler--rail .ruler__playhead { height: 12px; width: 1px; box-shadow: none; }
+/* The small rulers: a short run of ticks brightens up to the playhead. */
+.ruler--rail { height: 12px; }
+.ruler--sample { height: 9px; }
+:is(.ruler--rail, .ruler--sample) { color: color-mix(in srgb, var(--film-code) 22%, transparent); }
+:is(.ruler--rail, .ruler--sample) > svg > path:first-child { color: color-mix(in srgb, var(--film-code) 50%, transparent); }
+:is(.ruler--rail, .ruler--sample) .ruler__played { mask-image: linear-gradient(90deg, #0006 calc(100% - 48px), #000); }
+.ruler--rail .ruler__playhead { left: 0; bottom: 0; height: 12px; width: 1px; box-shadow: none; }
 
 .intro-end {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 52.5%); align-items: start;
@@ -352,7 +375,7 @@ code, .mono { font-family: var(--film-mono); }
   .dock__name { display: none; }
 }
 @media (max-width: 800px) {
-  :root { --gutter: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --inset: 19px; --nav-height: 56px; --dock-height: 85px; --head-size: 38px; }
+  :root { --gutter: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --inset: 19px; --nav-height: 56px; --dock-height: 85px; --head-size: 36px; }
   .site-header__inner { position: relative; display: flex; justify-content: space-between; gap: 8px; }
   .site-header__inner:not(:has(.menu-toggle:not([hidden]))) { flex-wrap: wrap; }
   .site-header__inner:has(.menu-toggle:not([hidden])) .site-nav {
@@ -372,8 +395,9 @@ code, .mono { font-family: var(--film-mono); }
   .menu-toggle[aria-expanded='false'] span:last-child, .menu-toggle[aria-expanded='true'] span:first-child { opacity: 0; transform: scale(.25); }
   .chapter-band__inner { height: 54px; }
   .chapter-band__inner::after { display: none; }
-  .section-head { grid-template-columns: 1fr; gap: 12px; padding: 28px var(--inset) 28px; }
-  .section-head h2 { line-height: 1.053; }
+  .section-head { grid-template-columns: 1fr; gap: 16px; padding: 40px var(--inset) 32px; }
+  .section-head h2 { line-height: 1.1112; }
+  .section-head p { max-width: var(--lead-width, 320px); }
   .intro-open h1 { font-size: clamp(34px, 11.28vw, 64px); line-height: 1.0455; letter-spacing: -.05em; }
   .intro-scene { gap: var(--ui-space-xl); }
   .intro-timeline { padding-block: 56px 40px; }
@@ -385,7 +409,7 @@ code, .mono { font-family: var(--film-mono); }
   .intro-cue { min-height: var(--ui-control-lg-height); margin: 0; }
   .ruler--hero { margin: 0; }
   .ruler--hero .ruler__playhead { bottom: -4px; height: 24px; }
-  .ruler .ruler__fine, .ruler--dock svg { display: none; }
+  .ruler--hero .ruler__fine, .ruler--dock svg, .ruler__between { display: none; }
   .ruler--hero > svg > path:first-child { transform: scaleY(.5); transform-origin: 0 100%; }
   .ruler--hero .ruler__played path { transform: scaleY(.923); transform-origin: 0 100%; }
   /* From 600px tall the copy, both actions and Replay clear the dock; the frame opens up with height. */

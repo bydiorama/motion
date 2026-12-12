@@ -65,6 +65,13 @@ export const themes: readonly Theme[] = [
   { label: 'Built-in theme, Hockney', caption: 'Hockney dark', file: 'theme-hockney.png', setting: [['ui', 'hockney'], ['scheme', 'dark']], lead: 0 },
 ];
 
+/** Three of the library's styles, with the length, summary and beat (in seconds) each file gives. */
+export const motionStyles = [
+  { name: 'editorial-type', length: '30–45 s', note: 'Typography is the hero.', beat: 1 },
+  { name: 'dark-showcase', length: '35–50 s', note: 'Cinematic, dense, confident.', beat: 2 },
+  { name: 'kinetic-poster', length: '6–10 s', note: 'A single poster frame that moves.', beat: 1.5 },
+] as const;
+
 export const installRoutes = [
   { title: 'Claude Code plugin', description: 'Adds the Motion skill and CLI to Claude Code.', command: '/plugin install motion --marketplace bydiorama/motion' },
   { title: 'Motion CLI', description: 'Preview and render film files from the terminal.', command: 'npm install @bydiorama/motion' },

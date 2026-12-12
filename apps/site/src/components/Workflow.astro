@@ -8,33 +8,51 @@ const steps = [
   ['02', 'motion preview', 'Studio review', 'The studio opens the agent’s draft. Timing changes and notes attach to scenes or layers.', 'review'],
   ['03', 'motion render', 'Local export', 'The CLI exports the approved cut as an MP4. Key frames can be exported separately as stills.', 'export'],
 ];
+const answers = ['Calm and precise', 'Bold and fast', 'Playful and loose', 'Quiet, like a loop'];
+const checks = [['validate', 'film file validates'], ['pace', 'one tempo, in beats'], ['check', 'sampled frames repeat']];
+const outputs = [['launch-16x9.mp4', '1920 × 1080'], ['launch-4x5.mp4', '1080 × 1350'], ['stills/', '8 key frames']];
 ---
 <Section id="workflow">
   <SectionHeading id="workflow" lead="From brief" tail="to local render" description="The studio and renderer read the same film file, so an export starts from the cut you reviewed." />
-  <ol class="workflow-steps">
+  <ol class="workflow-steps" data-workflow>
     {steps.map(([index, command, title, description, kind], i) => (
       <li data-reveal style={`--group: ${i}`}>
-        <div class="workflow-steps__copy"><p class="mono"><b>{index}</b> {command}</p><h3>{title}</h3><p>{description}</p></div>
-        <figure class:list={['workflow-well', 'workflow-well--' + kind]} aria-label={title + ' example'}>
+        <div class="workflow-steps__copy"><p class="workflow-steps__kicker"><b>{index}</b>{'   '}{command}</p><h3>{title}</h3><p>{description}</p></div>
+        <figure class:list={['workflow-well', 'workflow-well--' + kind]} aria-label={title + ' example'} data-workflow-well={kind}>
           {kind === 'brief' && <div class="terminal">
             <div class="terminal__bar"><a href={links.wizard}>motion wizard</a><span>3 / 8</span></div>
-            <div class="terminal__body"><p><b>?</b> How should it feel?</p>
-              <ul><li class="chosen">› Calm and precise</li><li>Bold and fast</li><li>Playful and loose</li><li>Quiet, like a loop</li></ul></div>
-            <div class="terminal__bar"><Ruler /><span>↑↓ choose &nbsp; enter next</span></div>
+            <div class="terminal__body">
+              <p class="terminal__line"><b>?</b>How should it feel?</p>
+              <ul class="terminal__answers">
+                {answers.map((answer, at) => <li class:list={['terminal__line', at === 0 && 'chosen']} data-answer>{answer}</li>)}
+                <li class="terminal__cursor" aria-hidden="true" data-answer-cursor>›</li>
+              </ul>
+            </div>
+            <div class="terminal__bar terminal__keys" aria-hidden="true"><Ruler at={3.05 / 8} /><span>{'↑↓ choose   enter next'}</span></div>
           </div>}
           {kind === 'review' && <div class="terminal">
-            <div class="terminal__bar"><span>films/launch.film.json</span><span><b>●</b> checked</span></div>
+            <div class="terminal__bar"><span>films/launch.film.json</span><span class="terminal__status" data-checked>checked</span></div>
             <div class="terminal__body">
-              <dl class="terminal__rows"><div><dt><b>✓</b> validate</dt><dd>film file validates</dd></div><div><dt><b>✓</b> pace</dt><dd>one tempo, in beats</dd></div><div><dt><b>✓</b> check</dt><dd>sampled frames repeat</dd></div></dl>
+              <dl class="terminal__rows">
+                {checks.map(([name, detail]) => <div data-check><dt class="terminal__line"><b>✓</b>{name}</dt><dd>{detail}</dd></div>)}
+              </dl>
             </div>
-            <div class="terminal__bar terminal__actions"><span>Checks complete</span><a href={links.example} aria-label="Show example film file">Show file</a><a href={links.studio} class="pill pill--small pill--accent" aria-label="Open preview instructions">Open preview</a></div>
+            <div class="terminal__bar terminal__actions">
+              <span class="terminal__note">Checks complete</span>
+              <a href={links.example} class="pill pill--window" aria-label="Show example film file">Show file</a>
+              <a href={links.studio} class="pill pill--window pill--accent" aria-label="Open preview instructions">Open preview</a>
+            </div>
           </div>}
           {kind === 'export' && <div class="terminal">
             <div class="terminal__bar"><span>Example output</span><span>14.0 s</span></div>
             <div class="terminal__body">
-              <dl class="terminal__rows"><div><dt>launch-16x9.mp4</dt><dd>1920 × 1080</dd></div><div><dt>launch-4x5.mp4</dt><dd>1080 × 1350</dd></div><div><dt>stills/</dt><dd>8 key frames</dd></div></dl>
+              <dl class="terminal__rows terminal__rows--files">
+                {outputs.map(([file, size]) => <div data-output><dt>{file}</dt><dd>{size}</dd></div>)}
+              </dl>
             </div>
-            <div class="terminal__bar terminal__actions"><span class="pill pill--neutral pill--small sample-control">Preview MP4</span><span class="pill pill--accent pill--small sample-control">Open exports</span></div>
+            <div class="terminal__bar terminal__actions terminal__actions--pair" data-output-actions>
+              <span class="pill pill--window pill--neutral">Preview MP4</span><span class="pill pill--window pill--accent">Open exports</span>
+            </div>
           </div>}
         </figure>
       </li>

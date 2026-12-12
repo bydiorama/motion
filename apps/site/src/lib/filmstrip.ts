@@ -103,6 +103,7 @@ export function filmstrip() {
   let starts: number[] = [];
   let spots: number[] = [];
   let libraryStarts: number[] = [];
+  let libraryExample = 0;
   let section = -1;
   let chapter = 0;
   let leadIn = 0;
@@ -227,10 +228,19 @@ export function filmstrip() {
     if (reduced.matches) page.jump(spot);
     else page.to(spot);
     const libraryIndex = activeChapter(libraryStarts, position + 40);
-    libraryLinks.forEach((link, i) => {
-      if (i === libraryIndex) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    });
+    if (libraryIndex !== libraryExample) {
+      libraryExample = libraryIndex;
+      libraryLinks.forEach((link, i) => {
+        if (i === libraryIndex) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+      // On a phone the links are one row that scrolls sideways; only the row moves, never the page.
+      const link = libraryLinks[libraryIndex];
+      const row = link?.parentElement;
+      if (row && row.scrollWidth > row.clientWidth) {
+        row.scrollTo({ left: link.offsetLeft - (row.clientWidth - link.offsetWidth) / 2, behavior: reduced.matches ? 'instant' : 'smooth' });
+      }
+    }
   };
 
   const measure = () => {
