@@ -24,40 +24,61 @@ const load = async (source: string) => {
   return picture;
 };
 
+/** The picture at the preview's height, scaled away from the main thread. */
+const fitted = async (source: string, height: number) =>
+  createImageBitmap(await (await fetch(source)).blob(), { resizeHeight: height, resizeQuality: 'high' });
+
 /** Splits a flat picture into its ground colour and its words, with their smooth edges as alpha. */
-function readLook(picture: HTMLImageElement, source: string, grid: Grid): Look {
+async function readLook(picture: ImageBitmap, source: string, grid: Grid): Promise<Look> {
   const { width, height, cell, columns, rows } = grid;
   const words = document.createElement('canvas');
   words.width = width;
   words.height = height;
   const context = words.getContext('2d', { willReadFrequently: true })!;
-  const fit = Math.max(width / picture.naturalWidth, height / picture.naturalHeight);
-  const size = [picture.naturalWidth * fit, picture.naturalHeight * fit] as const;
-  context.drawImage(picture, (width - size[0]) / 2, (height - size[1]) / 2, ...size);
+  context.drawImage(picture, (width - height * picture.width / picture.height) / 2, 0, height * picture.width / picture.height, height);
+  picture.close();
   const image = context.getImageData(0, 0, width, height);
   const { data } = image;
   const [r, g, b] = data;
   const away = (i: number) => Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b);
+  // Most of a frame is bare ground: whole pixels compare at once, and those are skipped.
+  const pixels = new Uint32Array(data.buffer);
+  const bare = pixels[0];
   const covered = new Uint8Array(columns * rows);
   for (let line = 1; line < LINES.length; line++) {
-    const from = Math.round(LINES[line - 1] * height) * width * 4;
-    const to = Math.round(LINES[line] * height) * width * 4;
+    // One line at a time, so a page that is scrolling gets its frames in between.
+    await new Promise(resolve => setTimeout(resolve));
+    const from = Math.round(LINES[line - 1] * height) * width;
+    const to = Math.round(LINES[line] * height) * width;
     let ink = from;
-    for (let i = from; i < to; i += 4) if (away(i) > away(ink)) ink = i;
-    const colour = data.slice(ink, ink + 3);
-    const full = away(ink) || 1;
-    for (let i = from; i < to; i += 4) {
-      const alpha = away(i) / full;
-      data.set(colour, i);
-      data[i + 3] = alpha * 255;
+    let full = 1;
+    for (let i = from; i < to; i++) {
+      if (pixels[i] === bare) continue;
+      const distance = away(i * 4);
+      if (distance <= full) continue;
+      ink = i;
+      full = distance;
+    }
+    const [red, green, blue] = data.subarray(ink * 4, ink * 4 + 3);
+    for (let i = from; i < to; i++) {
+      if (pixels[i] === bare) {
+        pixels[i] = 0;
+        continue;
+      }
+      const at = i * 4;
+      const alpha = away(at) / full;
+      data[at] = red;
+      data[at + 1] = green;
+      data[at + 2] = blue;
+      data[at + 3] = alpha * 255;
       if (alpha < 0.1) continue;
       // A letter also clears the cell it only just misses.
-      const x = (i / 4) % width;
-      const y = Math.floor(i / 4 / width);
-      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const column = Math.floor((x + dx) / cell);
-        const row = Math.floor((y + dy) / cell);
-        if (column >= 0 && row >= 0 && column < columns && row < rows) covered[row * columns + column] = 1;
+      const x = i % width;
+      const y = (i - x) / width;
+      const right = Math.min(columns - 1, Math.floor((x + 1) / cell));
+      const below = Math.min(rows - 1, Math.floor((y + 1) / cell));
+      for (let row = Math.max(0, Math.floor((y - 1) / cell)); row <= below; row++) {
+        for (let column = Math.max(0, Math.floor((x - 1) / cell)); column <= right; column++) covered[row * columns + column] = 1;
       }
     }
   }
@@ -103,10 +124,16 @@ export function createThemeSweep(image: HTMLImageElement, start: string) {
     canvas.height = height;
     looks.clear();
   };
-  const read = async (source: string) => {
-    const loaded = await picture(source);
+  const read = async (source: string): Promise<Look> => {
+    await picture(source);
     measure();
-    if (!looks.has(source)) looks.set(source, readLook(loaded, source, grid!));
+    const size = grid!;
+    if (!looks.has(source)) {
+      const look = await readLook(await fitted(source, size.height), source, size);
+      // The preview changed size meanwhile: read it again for the size it has now.
+      if (size !== grid) return read(source);
+      looks.set(source, look);
+    }
     return looks.get(source)!;
   };
 

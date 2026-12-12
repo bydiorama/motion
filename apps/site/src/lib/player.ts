@@ -4,6 +4,8 @@ import { createDirector, type Place, type Sequence } from './sequence';
 /** Plays the page's sequences: one at a time, as their stages reach the screen. */
 export interface StageSequence extends Sequence {
   stage: HTMLElement;
+  /** Where its controls are. Using one hands the stage to the visitor. The stage itself unless given. */
+  controls?: HTMLElement;
   /** What has to leave the screen before it plays again. The stage's chapter unless given. */
   scope?: HTMLElement;
   /** Loads what it needs, once its stage is a screen and a half away. */
@@ -65,7 +67,7 @@ export function createPlayer(sequences: readonly StageSequence[]) {
     if (!looking) looking = requestAnimationFrame(() => { looking = 0; look(); });
   };
 
-  sequences.forEach(({ stage }, i) => {
+  sequences.forEach(({ stage, controls = stage }, i) => {
     const take = (event: Event) => {
       // A choice made at rest counts too: a later visit must not change it back.
       if (event.target instanceof Element && event.target.closest(CONTROL) && (director.phase(i) !== 'rest' || event.type === 'input')) {
@@ -73,7 +75,7 @@ export function createPlayer(sequences: readonly StageSequence[]) {
         lookSoon();
       }
     };
-    if (!sequences[i].manual) for (const type of ['pointerdown', 'focusin', 'input']) stage.addEventListener(type, take);
+    if (!sequences[i].manual) for (const type of ['pointerdown', 'focusin', 'input']) controls.addEventListener(type, take);
   });
   addEventListener('scroll', lookSoon, { passive: true });
   addEventListener('resize', measure, { passive: true });

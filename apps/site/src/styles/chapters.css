@@ -41,8 +41,9 @@
 .theme-preview img { width: 100%; height: 100%; object-fit: cover; }
 /* The sweep lies over the picture while a band of tiles crosses it. */
 .theme-preview__image canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* The live film covers the frame as its stills do, in the weight this page sets its headlines in. */
-.theme-preview__film { --ui-weight-bold: 300; position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 16 / 9; transform: translateX(-50%); }
+/* The live film covers the frame as its stills do, in the weight this page sets its headlines in.
+   Without a minimum width, WebKit would widen it to the film's own 1920px. */
+.theme-preview__film { --ui-weight-bold: 300; position: absolute; top: 0; left: 50%; width: calc(100% * (459 * 16) / (776 * 9)); min-width: 0; height: 100%; transform: translateX(-50%); }
 .theme-preview figcaption { display: flex; justify-content: space-between; gap: 8px; padding: 16px 4px 0; color: var(--film-code); font: 13px / 16px var(--film-mono); white-space: nowrap; }
 .theme-preview figcaption b { margin-left: 16px; color: var(--ui-bg-accent); font-weight: 400; }
 .theme-preview__turn { color: var(--film-quiet); }

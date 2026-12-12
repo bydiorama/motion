@@ -124,7 +124,7 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
   let film: Mounted | null = null;
   let still = false;
   return {
-    stage: image.parentElement!, scope: root.closest<HTMLElement>('.chapter')!, length: LENGTH,
+    stage: image.parentElement!, controls: root, scope: root.closest<HTMLElement>('.chapter')!, length: LENGTH,
     name: time => time < SWEEP ? 'type/block-reveal' : 'craft-reel',
     async prepare() {
       await sweep.prepare(start, end);
