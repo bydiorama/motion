@@ -1,0 +1,33 @@
+---
+import Icon from './Icon.astro';
+import Section from './Section.astro';
+import SectionHeading from './SectionHeading.astro';
+import { media, themes } from '../lib/content';
+const selected = 3;
+---
+<Section id="brand">
+  <SectionHeading id="brand" lead="One film" tail="in four themes" description="A theme changes type and colour without changing the cut. Motion supports built-in themes, accent colours and custom CSS." />
+  <div class="theme-switcher" data-theme-preview>
+    <figure class="theme-preview">
+      <div class="theme-preview__image">
+        <img src={media('theme-transition.png')} width="1552" height="918" alt="Brand. Product. Motion." loading="lazy" decoding="async" data-theme-image />
+      </div>
+      <figcaption><span>craft-reel <b>00:10.00</b></span><span data-theme-caption>page theme → Hockney dark</span></figcaption>
+    </figure>
+    <fieldset class="theme-options">
+      <legend class="sr-only">Preview theme</legend>
+      <p class="mono" aria-hidden="true">theme</p>
+      <div class="theme-options__list">
+        {themes.map(({ label, setting, file }, index) => (
+          <label class="theme-option">
+            <input type="radio" name="preview-theme" value={file} data-setting={setting} data-caption={label} checked={index === selected} disabled />
+            <img src={media(file)} alt="" width="88" height="50" loading="lazy" decoding="async" />
+            <span>{label}<code>{setting}</code></span>
+            <span class="theme-option__check"><Icon name="Check" /></span>
+          </label>
+        ))}
+      </div>
+      <div class="theme-setting"><span class="eyebrow">Theme setting</span><code data-theme-setting>"theme": {themes[selected].setting}</code></div>
+    </fieldset>
+  </div>
+</Section>

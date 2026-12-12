@@ -1,0 +1,29 @@
+---
+import { Font } from 'astro:assets';
+import '../styles/ui.generated.css';
+import '../styles/global.css';
+const title = 'Diorama Motion';
+const description = 'Editable films from your agent. Rendered locally.';
+---
+<!doctype html>
+<html lang="en" data-ui-scheme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0C0D10" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta name="generator" content={Astro.generator} />
+    <Font cssVariable="--font-aspekta" preload />
+    <Font cssVariable="--font-paper-mono" preload />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <slot />
+  </body>
+</html>

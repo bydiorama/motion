@@ -1,0 +1,43 @@
+---
+import Section from './Section.astro';
+import SectionHeading from './SectionHeading.astro';
+import Ruler from './Ruler.astro';
+import { links } from '../lib/content';
+const steps = [
+  ['01', 'motion wizard', 'Film brief', 'Eight questions produce a brief with timed beats and a starter film.', 'brief'],
+  ['02', 'motion preview', 'Studio review', 'The studio opens the agent’s draft. Timing changes and notes attach to scenes or layers.', 'review'],
+  ['03', 'motion render', 'Local export', 'The CLI exports the approved cut as an MP4. Key frames can be exported separately as stills.', 'export'],
+];
+---
+<Section id="workflow">
+  <SectionHeading id="workflow" lead="From brief" tail="to local render" description="The studio and renderer read the same film file, so an export starts from the cut you reviewed." />
+  <ol class="workflow-steps">
+    {steps.map(([index, command, title, description, kind]) => (
+      <li>
+        <div class="workflow-steps__copy"><p class="mono"><b>{index}</b> {command}</p><h3>{title}</h3><p>{description}</p></div>
+        <figure class:list={['workflow-well', 'workflow-well--' + kind]} aria-label={title + ' example'}>
+          {kind === 'brief' && <div class="terminal">
+            <div class="terminal__bar"><a href={links.wizard}>motion wizard</a><span>3 / 8</span></div>
+            <div class="terminal__body"><p><b>?</b> How should it feel?</p>
+              <ul><li class="chosen">› Calm and precise</li><li>Bold and fast</li><li>Playful and loose</li><li>Quiet, like a loop</li></ul></div>
+            <div class="terminal__bar"><Ruler /><span>↑↓ choose &nbsp; enter next</span></div>
+          </div>}
+          {kind === 'review' && <div class="terminal">
+            <div class="terminal__bar"><span>films/launch.film.json</span><span><b>●</b> checked</span></div>
+            <div class="terminal__body">
+              <dl class="terminal__rows"><div><dt><b>✓</b> validate</dt><dd>film file validates</dd></div><div><dt><b>✓</b> pace</dt><dd>one tempo, in beats</dd></div><div><dt><b>✓</b> check</dt><dd>sampled frames repeat</dd></div></dl>
+            </div>
+            <div class="terminal__bar terminal__actions"><span>Checks complete</span><a href={links.example} aria-label="Show example film file">Show file</a><a href={links.studio} class="pill pill--small pill--accent" aria-label="Open preview instructions">Open preview</a></div>
+          </div>}
+          {kind === 'export' && <div class="terminal">
+            <div class="terminal__bar"><span>Example output</span><span>14.0 s</span></div>
+            <div class="terminal__body">
+              <dl class="terminal__rows"><div><dt>launch-16x9.mp4</dt><dd>1920 × 1080</dd></div><div><dt>launch-4x5.mp4</dt><dd>1080 × 1350</dd></div><div><dt>stills/</dt><dd>8 key frames</dd></div></dl>
+            </div>
+            <div class="terminal__bar terminal__actions"><span class="pill pill--neutral pill--small sample-control">Preview MP4</span><span class="pill pill--accent pill--small sample-control">Open exports</span></div>
+          </div>}
+        </figure>
+      </li>
+    ))}
+  </ol>
+</Section>

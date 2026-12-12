@@ -1,0 +1,8 @@
+---
+interface Props { id: string; lead: string; tail: string; description?: string }
+const { id, lead, tail, description } = Astro.props;
+---
+<header class="section-head">
+  <h2 id={id + '-title'}>{lead}<br /><span class="quiet">{tail}</span></h2>
+  {description && <p>{description}</p>}
+</header>

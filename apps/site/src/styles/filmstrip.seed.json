@@ -1,0 +1,11 @@
+{
+  "colors": {
+    "bg": "#FFFFFF", "surface": "#FDFCFB", "muted": "#EDE8E3",
+    "textPrimary": "#1D1B19", "textMuted": "#69635D", "border": "#DAD4CE", "accent": "#2440F0"
+  },
+  "dark": {
+    "bg": "#0C0D10", "surface": "#13151B", "muted": "#1A1D28",
+    "textPrimary": "#F2F3F7", "textMuted": "#A9AFBF", "border": "#262A33", "accent": "#B4C5FF"
+  },
+  "shape": { "controlShape": "full", "shadow": "none" }
+}

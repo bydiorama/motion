@@ -1,0 +1,23 @@
+---
+import Ruler from './Ruler.astro';
+import { links, sections, number } from '../lib/content';
+---
+<nav class="frame dock" aria-label="Filmstrip chapters" data-dock hidden>
+  <div class="dock__top">
+    <p class="dock__readout">page <span data-dock-readout>01 intro</span></p>
+    <p class="dock__cue">Scroll moves the playhead</p>
+    <div class="dock__tools">
+      <a href="#direction">Tune</a>
+      <a href="#direction-notes">Notes</a>
+      <a href={links.repo} aria-label="Motion source on GitHub">Source</a>
+    </div>
+  </div>
+  <div class="dock__track">
+    <Ruler kind="dock" />
+    <ol class="dock__links">
+      {sections.map(([key, title], index) => (
+        <li><a href={'#' + key} aria-label={`Chapter ${number(index)}: ${title}`} data-dock-link><span>{number(index)} {title.toLowerCase()}</span></a></li>
+      ))}
+    </ol>
+  </div>
+</nav>

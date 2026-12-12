@@ -1,0 +1,62 @@
+---
+import Icon from './Icon.astro';
+import Section from './Section.astro';
+import SectionHeading from './SectionHeading.astro';
+import { links, installRoutes } from '../lib/content';
+const craftRules = [
+  ['Make the animations feel smooth and consistent', 'Use at most four curves per film, plus one signature.', 'docs/CRAFT.md'],
+  ['Slow the middle down a little, it feels rushed', 'Retime every move to one tempo, counted in beats.', 'motion pace'],
+  ['The second render looks different. Can you fix that?', 'Draw every frame from its time alone, so two renders match.', 'motion check'],
+];
+const requirements = [
+  ['Claude Code', 'for plugin setup'], ['Node', '22.18 or later'], ['Chromium browser', 'Chrome, Brave or Edge'], ['ffmpeg', 'for MP4 and media'],
+];
+const faq = [
+  ['Which agents work with Motion?', 'The Claude Code and ChatGPT plugins write film files. Other agents can use the same JSON schema. The local CLI handles preview and rendering.'],
+  ['Do I need to know motion design?', 'No. The wizard provides a brief and starter file. The studio lets you review the draft, adjust timing and leave notes.'],
+  ['Can a film show my real product?', 'Yes. The CLI captures stills or records a live page. Both can be placed in a film.'],
+  ['What does it cost?', 'Motion is free and MIT-licensed. There is no Motion account or hosted render fee. Agent pricing is separate.'],
+];
+---
+<Section id="craft">
+  <SectionHeading id="craft" lead="Motion rules" tail="from studio work" />
+  <div class="craft-details">
+    <div class="craft-details__intro">
+      <p>The craft guide defines curves, holds and transitions. <code>motion pace</code> flags rhythm problems. <code>motion check</code> tests whether sampled frames repeat.</p>
+      <a class="pill pill--small pill--neutral" href={links.craft}>Craft guide <Icon name="ArrowRight" /></a>
+    </div>
+    <div class="craft-rules">
+      <div class="craft-rules__head eyebrow" aria-hidden="true"><span>From a prompt</span><span>To a rule</span></div>
+      <ol>
+        {craftRules.map(([prompt, rule, source]) => <li><div>{prompt}<span aria-hidden="true">→</span></div><div>{rule}<code>{source}</code></div></li>)}
+      </ol>
+    </div>
+  </div>
+  <div class="craft-statement">
+    <p>Diorama has spent ten years designing brands and products with founders and startups in finance, tech and real estate.<br /><span>That work shaped our motion craft guide.</span></p>
+    <p>Diorama, the design team behind Motion</p>
+  </div>
+</Section>
+<Section id="questions">
+  <div class="setup">
+    <SectionHeading id="questions" lead="Setup" tail="and compatibility" />
+    <dl>{requirements.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  </div>
+  <div class="questions">{faq.map(([question, answer]) => <div><h3>{question}</h3><p>{answer}</p></div>)}</div>
+</Section>
+<Section id="install">
+  <div class="install-head"><h2 id="install-title">Install Motion</h2><p>Both routes use the same film format and local renderer.</p></div>
+  <div class="install-routes">
+    {installRoutes.map(({ title, description, command }) => (
+      <article class="install-route">
+        <h3>{title}</h3><p>{description}</p>
+        <div class="install-route__command"><code>{command}</code><button type="button" class="pill pill--small pill--neutral" aria-label={'Copy ' + title + ' command'} data-copy={command} hidden>Copy</button></div>
+      </article>
+    ))}
+  </div>
+  <nav class="install-links" aria-label="Installation resources">
+    <a class="underlink" href={links.wizard}>Brief wizard</a>
+    <a class="underlink" href={links.cli}>CLI docs</a>
+    <a class="underlink" href={links.repo}>GitHub</a>
+  </nav>
+</Section>
