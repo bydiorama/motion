@@ -1,0 +1,45 @@
+---
+import Icon from './Icon.astro';
+import Ruler from './Ruler.astro';
+import { links, media, version } from '../lib/content';
+
+// Paper supplies the two website states, not playable media or a cue sheet.
+// The approved intro source belongs here when it is available; the link below is explicitly an example.
+---
+<section class="intro-shell" id="intro" data-intro aria-label="Introduction">
+  <div class="frame intro-stage" data-intro-stage>
+    <div class="intro-open" data-intro-open>
+      <div class="intro-scene">
+        <p class="eyebrow">Motion library <span class="time-chip">{version}</span></p>
+        <h1 tabindex="-1" data-open-title>Editable films<br />from your agent.<br /><span class="quiet">Rendered locally.</span></h1>
+      </div>
+      <div class="intro-timeline">
+        <Ruler kind="hero" />
+        <div class="intro-timeline__info">
+          <span class="time-chip">open</span>
+          <a class="intro-cue" href="#intro-end" data-intro-end-link>Scroll to continue <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+    </div>
+    <div class="intro-end" id="intro-end" data-intro-end>
+      <div class="intro-end__copy">
+        <h2 tabindex="-1" data-end-title>A video<br />as editable<br /><span class="quiet">JSON.</span></h2>
+        <p>The source holds the scenes, timing and moves. It stays editable after the film renders.</p>
+        <div class="intro-end__actions">
+          <a href="#install" class="pill pill--accent">Install Motion</a>
+          <a class="underlink" href={links.example}>Example film source</a>
+        </div>
+      </div>
+      <figure class="end-card">
+        <div class="end-card__still">
+          <img src={media('hero-end.png')} alt="" width="1344" height="756" />
+          <div class="end-card__title"><strong>Diorama Motion</strong><span>Motion, by design.</span></div>
+        </div>
+        <figcaption class="end-card__caption">
+          <span>End card</span>
+          <a href="#intro" class="pill pill--small pill--neutral" data-replay><Icon name="RefreshCcw" /> Replay</a>
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,25 @@
+{
+  "name": "@bydiorama/motion-site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.30.3",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "dev": "astro dev --host 127.0.0.1",
+    "build": "pnpm check && astro build",
+    "preview": "astro preview --host 127.0.0.1",
+    "check": "pnpm theme:check && astro check && node --test src/lib/*.test.ts",
+    "theme": "bydiorama-ui theme --seed src/styles/filmstrip.seed.json --out src/styles/ui.generated.css",
+    "theme:check": "pnpm theme --check"
+  },
+  "dependencies": {
+    "astro": "6.4.8"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.9",
+    "@bydiorama/ui": "0.6.0",
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3"
+  }
+}

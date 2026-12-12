@@ -1,0 +1,8 @@
+---
+import paths from '../lib/icons.json';
+interface Props { name: keyof typeof paths }
+const { name } = Astro.props;
+---
+<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24">
+  <path d={paths[name]} fill-rule="evenodd" style="fill:currentColor" />
+</svg>
