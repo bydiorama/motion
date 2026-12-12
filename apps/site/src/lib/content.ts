@@ -61,7 +61,7 @@ interface Theme { label: string; caption: string; file: string; setting: readonl
 export const themes: readonly Theme[] = [
   { label: 'Light, blue accent', caption: 'light blue', file: 'theme-blue.png', setting: [['scheme', 'light'], ['accent', '#2440F0']], lead: 1 },
   { label: 'Light, red accent', caption: 'light red', file: 'theme-red.png', setting: [['scheme', 'light'], ['accent', '#E8452C']], lead: 1 },
-  { label: 'This page’s theme', caption: 'page theme', file: 'hockney.png', setting: [['scheme', 'dark'], ['accent', '#B4C5FF']], lead: 1, more: true },
+  { label: 'This page’s theme', caption: 'page theme', file: 'page-theme.png', setting: [['scheme', 'dark'], ['accent', '#B4C5FF']], lead: 1, more: true },
   { label: 'Built-in theme, Hockney', caption: 'Hockney dark', file: 'theme-hockney.png', setting: [['ui', 'hockney'], ['scheme', 'dark']], lead: 0 },
 ];
 

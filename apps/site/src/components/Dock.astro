@@ -5,7 +5,7 @@ import { links, sections, number } from '../lib/content';
 <nav class="frame dock" aria-label="Filmstrip chapters" data-dock hidden>
   <div class="dock__top">
     <p class="dock__readout">page <span data-dock-readout>01 intro</span></p>
-    <p class="dock__cue">Scroll moves the playhead</p>
+    <p class="dock__cue"><span data-dock-idle>Scroll moves the playhead</span><span data-dock-playing aria-hidden="true" hidden>playing <b></b></span></p>
     <div class="dock__tools">
       <a href="#direction-tune" data-dock-tool>Tune</a>
       <a href="#direction-notes" data-dock-tool>Notes</a>

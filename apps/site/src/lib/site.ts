@@ -2,6 +2,7 @@ import { media, number } from './content';
 import { filmstrip } from './filmstrip';
 import { arrive, reduced, reveals, swapText } from './motion';
 import { clamp, nearestSnap, readingProgress } from './position';
+import type { ThemePreview } from './stages';
 import { createThemeSweep } from './sweep';
 
 const mobile = matchMedia('(max-width: 800px)');
@@ -101,48 +102,17 @@ function rail() {
   measure();
 }
 
-function themePreview() {
-  const root = document.querySelector('[data-theme-preview]');
+/** The preview rests on its still. A theme chosen sweeps in from whatever is on show. */
+function themePreview(): ThemePreview | null {
+  const root = document.querySelector<HTMLElement>('[data-theme-preview]');
   const image = root?.querySelector<HTMLImageElement>('[data-theme-image]');
   const from = root?.querySelector('[data-theme-from]');
   const to = root?.querySelector('[data-theme-to]');
-  if (!root || !image || !from || !to) return;
+  if (!root || !image || !from || !to) return null;
   const inputs = [...root.querySelectorAll<HTMLInputElement>('input[type=radio]')];
   const settings = [...root.querySelectorAll<HTMLElement>('[data-theme-setting]')];
-  const still = image.src;
-  const start = image.dataset.themeStart!;
-  const sweep = createThemeSweep(image);
+  const sweep = createThemeSweep(image, image.dataset.themeStart!);
   let chosen = inputs.findIndex(input => input.checked);
-  let played = false;
-
-  /** The picture rests on this page's theme until the section arrives, then sweeps to the theme chosen. */
-  const play = () => {
-    arriving.disconnect();
-    played = true;
-    sweep.sweep(media(inputs[chosen].value));
-  };
-  const arriving = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) play(); }, { threshold: 0.6 });
-  const nearing = new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) return;
-    nearing.disconnect();
-    if (played || reduced.matches) return;
-    sweep.prepare(start);
-    sweep.prepare(media(inputs[chosen].value));
-  }, { rootMargin: '100% 0px' });
-  const rest = () => {
-    if (played) return;
-    if (reduced.matches) {
-      arriving.disconnect();
-      nearing.disconnect();
-      image.src = still;
-    } else {
-      sweep.show(start);
-      arriving.observe(image);
-      nearing.observe(image);
-    }
-  };
-  reduced.addEventListener('change', rest);
-  rest();
 
   inputs.forEach((input, index) => {
     input.disabled = false;
@@ -153,9 +123,22 @@ function themePreview() {
       settings[index].hidden = false;
       arrive(settings[index]);
       chosen = index;
-      play();
+      sweep.sweep(media(input.value));
     });
   });
+  return { root, image, sweep, start: image.dataset.themeStart!, end: media(inputs[chosen].value) };
+}
+
+/** The sequences, and the library code they share, load once Films is a screen away. */
+function stages(theme: ThemePreview | null) {
+  const films = document.getElementById('films');
+  if (!films) return;
+  const nearing = new IntersectionObserver(([{ isIntersecting, boundingClientRect }]) => {
+    if (!isIntersecting && boundingClientRect.top > 0) return;
+    nearing.disconnect();
+    import('./stages').then(({ startStages }) => startStages(theme));
+  }, { rootMargin: '100% 0px' });
+  nearing.observe(films);
 }
 
 function copyActions() {
@@ -184,6 +167,6 @@ function copyActions() {
 navigation();
 rail();
 filmstrip();
-themePreview();
+stages(themePreview());
 copyActions();
 reveals();

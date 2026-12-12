@@ -70,7 +70,7 @@ function readLook(picture: HTMLImageElement, source: string, grid: Grid): Look {
  * crosses it. A choice made during a sweep sends a second band after the first, so nothing
  * jumps: each band brings in its own theme over whatever it meets.
  */
-export function createThemeSweep(image: HTMLImageElement) {
+export function createThemeSweep(image: HTMLImageElement, start: string) {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
   canvas.hidden = true;
@@ -83,8 +83,8 @@ export function createThemeSweep(image: HTMLImageElement) {
   let base: Look | null = null;
   let sweeps: { look: Look; clock: Animation }[] = [];
   /** The theme the last band is bringing in, and the one last asked for, which may still be loading. */
-  let shown = '';
-  let chosen = '';
+  let shown = start;
+  let chosen = start;
   let latest = 0;
   let frame = 0;
 
@@ -120,12 +120,12 @@ export function createThemeSweep(image: HTMLImageElement) {
     canvas.hidden = true;
   };
 
-  const draw = () => {
+  const draw = (crossing = sweeps.map(({ look, clock }) => ({ look, at: Number(clock.effect?.getComputedTiming().progress ?? 1) }))) => {
     if (!context || !grid || !base) return;
     const { width, height, cell, columns, rows } = grid;
     const tile = Math.round(cell * TILE);
     const inset = Math.floor((cell - tile) / 2);
-    const bands = sweeps.map(({ look, clock }) => ({ look, centre: bandCentre(Number(clock.effect?.getComputedTiming().progress ?? 1), columns, rows) }));
+    const bands = crossing.map(({ look, at }) => ({ look, centre: bandCentre(at, columns, rows) }));
     const centreAt = (centre: number, row: number) => centre - SLOPE * (row + 0.5 - rows / 2);
 
     // Each line is whole in one theme, and changes as the band's centre passes its middle.
@@ -203,11 +203,27 @@ export function createThemeSweep(image: HTMLImageElement) {
     shown = image.src = source;
     if (!frame) frame = requestAnimationFrame(step);
   };
+  /** Draws the sweep between two prepared themes at a point, for a sequence that keeps its own time. */
+  const hold = (from: string, to: string, at: number) => {
+    const look = looks.get(to);
+    const start = looks.get(from);
+    if (at <= 0 || at >= 1 || !look || !start) {
+      const still = at < 1 ? from : to;
+      if (shown !== still || !canvas.hidden) show(still);
+      return;
+    }
+    if (chosen !== to) {
+      show(to);
+      base = start;
+    }
+    draw([{ look, at }]);
+    canvas.hidden = false;
+  };
   const stop = () => { if (sweeps.length) show(chosen); };
   new ResizeObserver(() => {
     if (grid && Math.round(image.clientWidth * Math.min(3, devicePixelRatio || 1)) !== grid.width) stop();
   }).observe(image);
   reduced.addEventListener('change', stop);
 
-  return { show, sweep, prepare: (source: string) => { read(source).catch(() => {}); } };
+  return { show, sweep, hold, prepare: (...sources: string[]) => Promise.all(sources.map(read)).then(() => {}) };
 }

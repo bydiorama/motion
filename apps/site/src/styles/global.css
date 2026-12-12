@@ -350,6 +350,8 @@ code, .mono { font-family: var(--film-mono); }
 .dock__top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
 .dock__readout { color: var(--ui-text-primary); white-space: nowrap; }
 .dock__readout span { color: var(--film-code); }
+.dock__cue { white-space: nowrap; }
+.dock__cue b { color: var(--ui-bg-accent); font-weight: 400; }
 .dock__tools { display: flex; gap: var(--ui-space-lg); justify-content: end; }
 .dock__tools a { display: inline-flex; min-height: 24px; align-items: center; }
 .dock__track { position: relative; margin-top: 6px; }
