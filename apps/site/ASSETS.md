@@ -39,3 +39,7 @@ These are not from Paper:
 | `theme-transition.png` | The same scene halfway through this page's sweep to the Hockney theme |
 
 Aspekta is the variable font distributed with bydiorama/ui (UI registry revision `4a2c07c5f4fae81f66317ebe2f63ee18dc4a6cc6`). [Paper Mono](https://github.com/paper-design/paper-mono/releases/tag/v1.000) is the upstream variable WOFF2. Both SIL Open Font licences are in `public/licenses/`. The button glyphs are from the bydiorama/ui Griddy icon registry (MIT licence in `public/licenses/Griddy-MIT.txt`). The rulers and registration marks are Filmstrip ornament, not control glyphs.
+
+## Studio films: not under the MIT licence
+
+The MIT licence of this repository does not cover the three studio films, as clips or as stills: `hillary.mp4`, `hillary.jpg`, `jazz-days.mp4`, `jazz-days.jpg`, `agentic-ui.mp4` and `agentic-ui.jpg`. They are here only to be shown on this page, with permission. All rights stay with their owners. Do not copy, change or reuse them.
