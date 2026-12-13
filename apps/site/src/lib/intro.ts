@@ -27,13 +27,13 @@ export function createIntro(stage: HTMLElement) {
   const editor = get('.intro-editor');
   const word = get('.intro-word');
   const link = get<HTMLAnchorElement>('[data-film-source]');
-  const note = get('.intro-copy [role="status"]');
-  let noteTimer = 0;
+  const status = get('.intro-copy [role="status"]');
+  let statusTimer = 0;
   link.addEventListener('click', () => {
-    // Leave the native download and keyboard focus alone.
-    note.textContent = link.title;
-    clearTimeout(noteTimer);
-    noteTimer = window.setTimeout(() => { note.textContent = ''; }, 8000);
+    // Keep the version note in the link description, separate from the live confirmation.
+    status.textContent = 'Download started.';
+    clearTimeout(statusTimer);
+    statusTimer = window.setTimeout(() => { status.textContent = ''; }, 2500);
   });
   const count = get('[data-count]');
   const grid = get<HTMLButtonElement>('.intro-grid');

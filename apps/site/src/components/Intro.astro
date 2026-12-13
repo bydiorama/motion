@@ -85,8 +85,9 @@ const ticks = Array.from({ length: 427 }, (_, i) => `M${3 * i + .5} 16V${i % 10 
         </p>
         <div class="intro-actions">
           <a href="#install" class="pill pill--accent pill--on">Install Motion</a>
-          <a href="/intro.film.json" download="intro.film.json" data-film-source title="Older versions of Motion may omit the outlines.">Film source</a>
+          <a href="/intro.film.json" download="intro.film.json" data-film-source aria-describedby="film-note">Film source</a>
         </div>
+        <small id="film-note">The current npm release of Motion (0.4.1) renders this film without the echo outlines.</small>
       </div>
       <div class="intro-preview">
         <div class="intro-matte" aria-hidden="true"></div>
