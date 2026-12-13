@@ -39,4 +39,4 @@ since: 0.3.0
 
 ## Character
 
-Ease-out entrances, word-by-word text, enlarged product UI. Nothing on screen that is not about the message.
+Use white space and dark ink to separate a light headline from a single enlarged control. Ease the words in first, then let a blue highlight land on the action. Hold the result long enough to read twice.

@@ -68,6 +68,17 @@ export function checkAnswers(a: Answers, { library }: BriefContext): string[] {
   return problems;
 }
 
+/** Choose a starting look only when authoring. Existing films keep their own defaults. */
+export function briefTheme(a: Pick<Answers, 'style' | 'scheme' | 'accent'>) {
+  const light = ['style/clean-explainer', 'style/product-ui', 'style/studio-loop'].includes(a.style);
+  const scheme = a.scheme ?? (light ? 'light' : 'dark');
+  const poster = a.style === 'style/kinetic-poster';
+  return {
+    ui: 'zero' as const, scheme, accent: a.accent || (scheme === 'light' ? '#2440F0' : '#B4C5FF'),
+    vars: { '--ui-weight-bold': poster ? '700' : '300', '--ui-weight-semibold': '400', '--m-bg-base': 'light-dark(#FFFFFF, #101218)' },
+  };
+}
+
 export function writeBrief(a: Answers, ctx: BriefContext): string {
   const problems = checkAnswers(a, ctx);
   if (problems.length) throw new Error(problems.join('\n'));
@@ -94,7 +105,7 @@ export function writeBrief(a: Answers, ctx: BriefContext): string {
   };
 
   const tokens = { beat: style.beat ?? catalog.tokens.beat, ...(style.transitions ? { transitions: style.transitions } : {}), ...feel.tokens };
-  const theme = { ...(a.scheme ? { scheme: a.scheme } : {}), ...(a.accent ? { accent: a.accent } : {}) };
+  const theme = briefTheme(a);
   const sizeNote = formats.length > 1
     ? `Make the ${formats[0]} film first. Then make one film per other format (${formats.slice(1).map((f) => `${f} at ${FORMATS[f].size.join('×')}`).join(', ')}) with the same scenes, re-laid for the frame, not cropped.`
     : '';
@@ -113,7 +124,8 @@ export function writeBrief(a: Answers, ctx: BriefContext): string {
   push(`- Feel: ${feel.label}. ${feel.summary}`);
   push(`- Length: ${sec(a.duration)} at ${fps} fps.${outOfRange ? ` This type usually runs ${narrative.duration.min}–${narrative.duration.max} s, so compress or stretch the beats to fit.` : ''}`);
   push(`- Formats: ${formats.map((f) => `${f} (${FORMATS[f].size.join('×')})`).join(', ')}.${sizeNote ? ` ${sizeNote}` : ''}`);
-  if (Object.keys(theme).length) push(`- Brand: ${[a.scheme ? `${a.scheme} scheme` : '', a.accent ? `accent ${a.accent}` : ''].filter(Boolean).join(', ')}. Use the accent once per scene at most.`);
+  push(`- Brand: ${theme.scheme} scheme, accent ${theme.accent}. Use the accent once per scene at most.`);
+  push('- Keep a six percent margin. Align supporting text with the display line and leave room for the move to settle.');
   push('');
 
   push('## What it says', '');
@@ -143,15 +155,29 @@ export function writeBrief(a: Answers, ctx: BriefContext): string {
   push('## Timing', '', 'Put these in the film\'s `tokens` and refer to them (`"$duration.base"`) instead of writing numbers:', '', '```json', JSON.stringify(tokens, null, 2), '```', '');
 
   push('## The film', '');
+  const reveal = ['type/block-reveal', 'type/word-build', 'type/mask-reveal', 'type/fill-text'].find(move => style.uses.includes(move));
+  const transition = drawable.find(s => s.startsWith('transition/')) ?? 'transition/blur-dissolve';
+  const quickCut = transition === 'transition/cover-reveal' || transition === 'transition/band-sweep';
+  const lastWord = a.message.trim().split(/\s+/).at(-1)?.replace(/[^\p{L}\p{N}]/gu, '');
   const skeleton = {
     motion: catalog.motion, title: a.subject.trim(), size: [w, h], fps, narrative: narrative.slug, style: style.slug,
-    ...(Object.keys(theme).length ? { theme } : {}),
+    theme,
     tokens,
     scenes: story.slice(0, 2).map((b, i) => ({
       id: b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `scene-${i + 1}`,
       intent: b.content,
-      layers: [{ id: 'title', use: drawable.find((s) => s.startsWith('type/')) ?? 'el/text', props: { text: i === 0 ? a.message.trim() : '…' }, style: { size: i === 0 ? 'headline' : 'title' } }],
-      ...(i === 0 ? { out: { use: drawable.find((s) => s.startsWith('transition/')) ?? 'transition/blur-dissolve' } } : {}),
+      // Reserve three fifths of the beat for reading, even on a short entrance.
+      hold: Math.max(Number(feel.tokens.hold), Math.round((b.end - b.start) * .6 * 100) / 100),
+      layout: { padding: Math.round(w * .06), gap: Math.round(w * .025) },
+      layers: [{
+        id: 'title', use: reveal ?? 'el/text', ...(!reveal ? { enter: 'rise' } : {}),
+        props: {
+          text: i === 0 ? a.message.trim() : '…',
+          ...(i === 0 && lastWord && reveal ? { accent: [lastWord] } : {}),
+        },
+        style: { size: i === 0 ? 'headline' : 'title', width: 86 },
+      }],
+      ...(i === 0 ? { out: { use: transition, ...(quickCut ? { duration: .6 } : {}) } } : {}),
     })),
   };
   push('Start from this shape and complete every beat:', '', '```json', JSON.stringify(skeleton, null, 2), '```', '');
