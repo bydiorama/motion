@@ -46,6 +46,16 @@ function navigation() {
   });
 }
 
+/**
+ * Tab goes straight to the next control. Links still glide, but Chromium drops a glide towards focus
+ * when another scroller moves at the same moment, and the focused control would stay off the screen.
+ */
+function tabbing() {
+  const { style } = document.documentElement;
+  document.addEventListener('keydown', event => { style.scrollBehavior = event.key === 'Tab' ? 'auto' : ''; }, { capture: true });
+  document.addEventListener('pointerdown', () => { style.scrollBehavior = ''; }, { capture: true, passive: true });
+}
+
 /** Where the rail's playhead rests on the first card. */
 const RAIL_REST = 0.106;
 
@@ -184,6 +194,7 @@ function copyActions() {
 }
 
 navigation();
+tabbing();
 filmstrip();
 stages({ rail: rail(), theme: themePreview(), tune: createTune() });
 copyActions();
