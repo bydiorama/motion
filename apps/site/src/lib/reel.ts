@@ -38,7 +38,7 @@ interface Surroundings<T> {
 }
 
 /** Between one clip's last frame and the next clip's start, in seconds. */
-export const PAUSE = 0.3;
+export const PAUSE = 0.48;
 /** How long the run waits for a clip that is still loading. */
 const PATIENCE = 3;
 

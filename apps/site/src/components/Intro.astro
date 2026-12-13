@@ -19,13 +19,19 @@ const ticks = Array.from({ length: 427 }, (_, i) => `M${3 * i + .5} 16V${i % 10 
       </div>
       <div class="intro-scene">
         <p class="eyebrow">Motion library <span>{version}</span></p>
-        <h1 tabindex="-1">Motion design<br /><span>for coding agents.</span></h1>
+        <h1 tabindex="-1"><b class="intro-seed">Motion</b> design<br /><span>for coding agents.</span></h1>
         <p>Your agent turns a brief into a film in JSON. <br />Edit every move and render locally.</p>
         <div class="intro-actions">
           <a href="#install" class="pill pill--accent pill--on">Install Motion</a>
           <button type="button" class="intro-play" hidden>
             <svg width="16" height="16" aria-hidden="true"><path d="M3 2.4Q3 1 4.2 1.7L14 7.3Q15.2 8 14 8.7L4.2 14.3Q3 15 3 13.6Z" fill="currentColor" /></svg>
             Play intro
+          </button>
+          <button hidden class="intro-grid" type="button" aria-label="Pause grid" title="Pause grid">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+              <path d="M3 2h3v10H3zm5 0h3v10H8z" />
+              <path d="M3 1.5 12 7l-9 5.5Z" />
+            </svg>
           </button>
           <a href="#intro-end" class="intro-static">See the edit ↓</a>
         </div>
@@ -84,7 +90,9 @@ const ticks = Array.from({ length: 427 }, (_, i) => `M${3 * i + .5} 16V${i % 10 
         </div>
       </div>
       <div class="intro-preview">
-        <div class="intro-matte"></div>
+        <div class="intro-matte" aria-hidden="true">
+          <div><picture><img src={media('intro/echo.png')} alt="" fetchpriority="low" /></picture></div>
+        </div>
         <div class="intro-screen" role="img" aria-label="Motion title preview">
           <div class="intro-word" aria-hidden="true">{layer.props.text}</div>
         </div>

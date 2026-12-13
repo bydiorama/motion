@@ -336,8 +336,8 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
 .craft-rules code { display: flex; align-items: center; gap: 8px; color: var(--film-quiet); font: var(--type-mono-small); letter-spacing: normal; }
 .craft-rules code::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--film-mark); }
 .craft-statement { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: end; gap: 40px; min-height: 494px; padding: 64px var(--inset); overflow: hidden; }
-/* The copper ground drifts as the statement scrolls in, and is in place once it is all in view. */
-.craft-statement::before { content: ''; position: absolute; z-index: -1; inset: 0; background: url('/media/filmstrip/craft.png') center top / cover no-repeat; transform: translateY(calc(var(--drift, 0) * -1px)); }
+.craft-statement .stage-tiles { object-position: center top; }
+.craft-statement::before { content: ''; position: absolute; z-index: -1; inset: 0; background: url('/media/filmstrip/craft.png') center top / cover no-repeat; }
 .craft-statement p:first-child { max-width: 1000px; color: var(--ui-text-primary); font: 300 clamp(30px, 2.78vw, 40px) / 1.25 var(--ui-font-display); letter-spacing: -.028em; }
 .craft-statement p:first-child span { color: #9c918a; }
 .craft-statement p:last-child { color: #b8ada6; font: 500 15px / 20px var(--ui-font-body); }

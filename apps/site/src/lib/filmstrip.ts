@@ -1,7 +1,7 @@
 import { number, sections } from './content';
 import { createIntro } from './intro';
-import { pointOut, reduced } from './motion';
-import { EDIT, OPENING_SECONDS } from './opening';
+import { pointOut, reduced, swapText } from './motion';
+import { beat, EDIT, OPENING_SECONDS } from './opening';
 import { activeChapter, readingProgress, spread } from './position';
 
 const canPin = matchMedia('(min-height: 600px), (max-width: 800px) and (min-height: 568px)');
@@ -108,6 +108,13 @@ export function filmstrip() {
     }
   };
   for (const type of TAKES_OVER) window.addEventListener(type, interrupt, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && playFrame) {
+      stop();
+      paused = true;
+      refresh();
+    }
+  });
   film.play.addEventListener('click', play);
   film.pause.addEventListener('click', () => {
     if (!playFrame) return play();
@@ -149,6 +156,14 @@ export function filmstrip() {
     if (!visible && dock.contains(document.activeElement)) {
       (time > .55 ? film.range : film.first).focus({ preventScroll: true });
     }
+    // The ruler transfer is a scrubbed part of the shot, including on reverse.
+    if (pinned) {
+      const transfer = beat(time, 8.23, EDIT);
+      dock.style.transform = `translateY(${(1 - transfer) * 100}%)`;
+      dock.style.visibility = transfer ? 'visible' : 'hidden';
+    } else {
+      dock.style.transform = dock.style.visibility = '';
+    }
     dock.inert = !visible;
     dock.toggleAttribute('data-open', visible);
 
@@ -157,7 +172,7 @@ export function filmstrip() {
     if (index !== section) {
       section = index;
       chapterNodes.forEach((node, i) => node.toggleAttribute('data-current', i === index));
-      readout.textContent = number(index) + ' ' + sections[index][1].toLowerCase();
+      swapText(readout, number(index) + ' ' + sections[index][1].toLowerCase());
       dockLinks.forEach((link, i) => {
         if (i === index) link.setAttribute('aria-current', 'location');
         else link.removeAttribute('aria-current');

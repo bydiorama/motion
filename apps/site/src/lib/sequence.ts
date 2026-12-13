@@ -24,6 +24,8 @@ export interface Sequence {
   name: string | ((time: number) => string);
   /** False while what it needs is still loading. The stage stays at rest until it is true. */
   ready?(): boolean;
+  /** Fraction of the action that has to clear the dock, capped by the available height. */
+  visible?: number;
   /** Only ever plays when the visitor asks for it. */
   manual?: boolean;
   /** Waiting looks the same as resting, so it may get ready while its stage is on screen. */
@@ -45,8 +47,8 @@ export interface Moment {
   reduced: boolean;
 }
 
-/** How much of a stage has to show before it starts: its own height, or the view's if it is taller. */
-export const START = 0.6;
+/** Leave at most the outer padding behind the dock. A very tall stage fills the view. */
+const START = .93;
 /** A long gap between frames, such as a hidden tab, counts as one slow frame. A frame dated before the start counts as none. */
 const LONGEST_FRAME = 0.064;
 
@@ -125,9 +127,13 @@ export function createDirector(sequences: readonly Sequence[], onName: (name: st
       // whichever is nearest the middle of those that show enough.
       const enough = (item: Item) => {
         const { stage } = places[items.indexOf(item)];
-        return item.asked || showing(stage, view) >= START * Math.min(stage.bottom - stage.top || 1, view);
+        // A little hysteresis keeps a small trackpad correction from stopping a move.
+        const threshold = (item.sequence.visible ?? START) - (playing === item ? .07 : 0);
+        return item.asked || showing(stage, view) >= threshold * Math.min(stage.bottom - stage.top || 1, view);
       };
       if (playing && enough(playing)) return;
+      // A stage sliding behind the dock used to keep playing until another was ready.
+      if (playing) halt(playing, 'paused');
       let next: Item | null = null;
       let best = Infinity;
       items.forEach((item, i) => {

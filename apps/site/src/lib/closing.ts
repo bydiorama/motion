@@ -4,14 +4,13 @@ import { pathDraw } from '../../../../src/primitives/fx/path-draw.ts';
 import { fillLevel, fillShares, fillText } from '../../../../src/primitives/type/fill-text.ts';
 import { maskReveal } from '../../../../src/primitives/type/mask-reveal.ts';
 import { media } from './content';
-import { reduced } from './motion';
 import type { StageSequence } from './player';
-import { clamp, readingProgress } from './position';
+import { clamp } from './position';
 import { all, context, defaults, DIM, drawn, even, glide, mix, snap, trace, wake } from './stagecraft';
 import { createTiles, TOP_LEVEL } from './tiles';
 
 /* Craft: an arrow crosses from each prompt, and the rule fills word by word where it lands. */
-const CROSS = 0.35;
+const CROSS = .42;
 
 function rule(row: HTMLElement): { length: number; seek(time: number): void } {
   const arrow = row.querySelector<HTMLElement>('[data-craft-arrow]')!;
@@ -39,7 +38,7 @@ function rule(row: HTMLElement): { length: number; seek(time: number): void } {
       : [...at, 0, from.height * 0.8, 0.7];
   };
   return {
-    length: CROSS + duration,
+    length: CROSS + duration + .26,
     seek(time) {
       const crossed = progress(time, 0, CROSS, glide);
       crossing.hidden = crossed <= 0 || crossed >= 1;
@@ -64,44 +63,40 @@ export function craft(): StageSequence[] {
   if (!list) return [];
   const rows = all(list, '[data-craft-rule]');
   const rules = rows.map(rule);
-  /** Each row starts as the last words of the one before are filling. */
-  const STEP = 1.4;
+  const statement = document.querySelector<HTMLElement>('[data-craft-statement]')!;
+  const STEP = rules[0].length;
   return [
     {
       stage: list, when: matchMedia('(min-width: 801px)'), name: fillText.slug, length: STEP * (rules.length - 1) + rules[0].length,
       seek: time => rules.forEach(({ seek }, i) => seek(Math.max(0, time - STEP * i))),
     },
     ...rules.map(({ length, seek }, i) => ({ stage: rows[i], scope: rows[i], when: matchMedia('(max-width: 800px)'), name: fillText.slug, length, seek })),
+    copper(statement),
   ];
 }
 
-/** The copper ground moves with the scroll alone, and is in place once its statement is all in view. */
-export function drift() {
-  const statement = document.querySelector<HTMLElement>('[data-craft-statement]');
-  if (!statement) return;
-  const DRIFT = 48;
-  let from = 0;
-  let to = 0;
-  let frame = 0;
-  let shown = 0;
-  const move = () => {
-    frame = 0;
-    const left = reduced.matches ? 0 : Math.round(DRIFT * (1 - readingProgress(scrollY, from, to)) * 2) / 2;
-    if (left === shown) return;
-    shown = left;
-    statement.style.setProperty('--drift', String(left));
+/** After the last rule, carry the eye along the copper ridge and leave the text still. */
+function copper(stage: HTMLElement): StageSequence {
+  const tiles = createTiles(stage, media('craft.png'));
+  const length = 2.64;
+  let curve: number[] = [];
+  return {
+    stage, scope: stage, name: 'craft', length, visible: .75, ...drawn(tiles),
+    seek(time) {
+      if (!tiles.still || time >= length) return tiles.hide();
+      if (!curve.length) curve = trace(tiles.still);
+      const head = mix(-24, curve.length + 24, progress(time, 0, length, glide));
+      const strength = clamp(time / .4) * clamp((length - time) / .4);
+      tiles.canvas.style.opacity = String(strength);
+      tiles.draw((x, y, level) => {
+        if (!level) return 0;
+        const distance = head - x + 3 * Math.sin(.24 * (y - curve[x]));
+        const crest = Math.exp(-((distance / 9) ** 2));
+        const trail = Math.exp(-(((distance - 14) / 13) ** 2));
+        return level * (1 + .36 * crest - .2 * trail);
+      });
+    },
   };
-  const measure = () => {
-    const { top, height } = statement.getBoundingClientRect();
-    from = top + scrollY - innerHeight;
-    to = from + height + (document.querySelector<HTMLElement>('[data-dock]')?.offsetHeight ?? 0);
-    move();
-  };
-  addEventListener('scroll', () => { frame ||= requestAnimationFrame(move); }, { passive: true });
-  addEventListener('resize', measure, { passive: true });
-  new ResizeObserver(measure).observe(document.querySelector('main')!);
-  reduced.addEventListener('change', move);
-  measure();
 }
 
 /* Install: the title's words rise into view, and further down the arc draws from left to right. */
@@ -122,8 +117,8 @@ function title(heading: HTMLElement): StageSequence {
     stage: heading, length: LENGTH, name: maskReveal.slug,
     seek(time) {
       rising.hidden = time >= LENGTH;
-      // The heading keeps its place and its text for a screen reader, and shows nothing of its own meanwhile.
-      words.style.opacity = rising.hidden ? '' : '0';
+      // Keep the title legible even when only its top is above the dock.
+      words.style.opacity = rising.hidden ? '' : String(.42 * (1 - progress(time, 0, .2, snap)));
       if (rising.hidden) return;
       if (!move) {
         rising.style.cssText = '';
@@ -138,8 +133,8 @@ function arc(stage: HTMLElement): StageSequence {
   /** The rows above the arc hold only faint dots, so they are left to the still. */
   const tiles = createTiles(stage.parentElement!, media('install.png'), undefined, 44);
   const { ease } = defaults(pathDraw.params) as { ease: string };
-  const DRAW = 1.8;
-  const LENGTH = DRAW + 0.4;
+  const DRAW = 2.16;
+  const LENGTH = DRAW + .63;
   const pen = resolveEase(ease);
   let curve: number[] = [];
   /** The arc's first and last columns. */
@@ -170,14 +165,15 @@ function arc(stage: HTMLElement): StageSequence {
       const head = mix(...path, progress(time, 0, DRAW, pen));
       tiles.canvas.style.opacity = (1 - progress(time, DRAW, LENGTH - DRAW, even)).toFixed(3);
       if (head === last) return;
-      // Only the columns the head has crossed since the last frame change.
-      const near = last === null ? undefined : [Math.min(last, head) - 4, Math.max(last, head) + 5] as const;
+      // Repaint the moving tip and its short, fading wake.
+      const near = last === null ? undefined : [Math.min(last, head) - 24, Math.max(last, head) + 5] as const;
       last = head;
       tiles.draw((column, row, level) => {
         const behind = head - column;
         const tip = Math.hypot(behind, row - curve[column]);
         const lit = column >= ends[0] && column <= ends[1] && tip < 3 ? TOP_LEVEL + 0.5 - tip * 1.5 : 0;
-        return Math.max(level * mix(DIM, 1, clamp(behind / 3 + 0.5)), lit);
+        const wake = behind > 0 ? Math.sin(behind * .48) * clamp(1 - behind / 20) : 0;
+        return Math.max(level * (mix(DIM, 1, clamp(behind / 3 + .5)) + wake * .28), lit);
       }, 0.5, near);
     },
   };

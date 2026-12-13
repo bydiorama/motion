@@ -27,13 +27,16 @@ export function buildEcho(host: HTMLElement, copies: Copies) {
     ease: spec => spec === 'expressive.out' ? x => compact ? narrow(x) : wide(x) : ctx.ease(spec),
   });
   const duration = echo.duration(layer.props, params, ctx);
+  const travel = duration - copies * params.lag;
+  const distance = Number(echo.params.distance.default);
   const outlines = [...host.querySelectorAll<HTMLElement>('[aria-hidden]')];
   const colours = ['#435392', '#657cc4', '#91a7f2', '#cad6ff'];
-  // The library sets currentColor on transparent type. Give the outlines explicit
-  // ink, with depth in the palette instead of applying the same falloff twice.
+  // The storyboard gives each outline its own blue and a finer weight than the
+  // default. Keep the primitive's inherited stroke ink and colour each span.
   outlines.forEach((span, i) => {
     const ink = colours[Math.round(i * (colours.length - 1) / (copies - 1))];
-    span.style.setProperty('-webkit-text-stroke', 'max(1px, .007em) ' + ink);
+    span.style.color = ink;
+    span.style.setProperty('-webkit-text-stroke-width', 'max(1px, .007em)');
   });
 
   return {
@@ -48,6 +51,26 @@ export function buildEcho(host: HTMLElement, copies: Copies) {
       // Follow the rising stack, then recenter on the solid title as it lands.
       const rise = beat(time, .1, .68) * (1 - beat(time, .68, duration));
       const lift = portrait ? .55 : .582;
+      // On the main stage the source title becomes the leading outline. Hollow
+      // it out as the following copies rise into view. Replay starts from below.
+      const lead = outlines[0];
+      if (!shrink && time < .68) {
+        const ease = compact ? narrow : wide;
+        const atShot = distance * (1 - ease(.68 / travel));
+        const start = rise * lift + (atShot - lift) * beat(time, 0, .68);
+        // Keep the new strokes within a letter of the source until their own
+        // trajectories catch up. The primitive still controls their stagger.
+        outlines.forEach((span, i) => {
+          const y = distance * (1 - ease(Math.max(0, time - i * params.lag) / travel));
+          span.style.transform = `translateY(${Math.min(start + i * .21, y)}em)`;
+        });
+        lead.style.opacity = '1';
+        lead.style.webkitTextFillColor = `color-mix(in srgb, var(--ui-text-primary) ${100 * (1 - beat(time, .05, .43))}%, transparent)`;
+        lead.style.webkitTextStrokeColor = `color-mix(in srgb, color-mix(in srgb, #cad6ff ${100 * (1 - beat(time, .28, .68))}%, currentColor) ${100 * beat(time, 0, .16)}%, transparent)`;
+      } else {
+        lead.style.webkitTextFillColor = 'transparent';
+        lead.style.webkitTextStrokeColor = '';
+      }
       host.style.translate = `0 ${-rise * (lift + (.722 - lift) * shrink)}em`;
     },
   };

@@ -7,7 +7,7 @@ import { reduced } from './motion';
 import type { StageSequence } from './player';
 import { clamp } from './position';
 import { createReel, type Clip as Playable } from './reel';
-import { showing, START } from './sequence';
+import { showing } from './sequence';
 
 export interface Rail {
   root: HTMLElement;
@@ -96,7 +96,7 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
       const sides = rail.root.getBoundingClientRect();
       return clips.filter(({ frame }) => {
         const { left, right, width } = frame.getBoundingClientRect();
-        return showing({ top: left - sides.left, bottom: right - sides.left }, sides.width) >= START * width;
+        return showing({ top: left - sides.left, bottom: right - sides.left }, sides.width) >= .6 * width;
       });
     },
     // Less than it takes to start: the cards rise a little as they come in, and a reader moves a little.
@@ -116,7 +116,7 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
   /** The clip the visitor paused. Its button takes it on from there. */
   let held: Clip | null = null;
   const clipRun: StageSequence = {
-    ...reel.sequence, stage: clips[0].frame, controls: null, anytime: true,
+    ...reel.sequence, visible: .74, stage: clips[0].frame, controls: null, anytime: true,
     rest() {
       held = null;
       reel.sequence.rest();

@@ -7,7 +7,7 @@ import { studioFilms, starterFilms, media, links } from '../lib/content';
 ---
 <Section id="films">
   <SectionHeading id="films" lead="Studio films" tail="and starter files" description="Six starter films come with the Claude Code plugin, each with editable source." />
-  <div data-rail data-reveal class="rail">
+  <div data-rail class="rail">
     <ul class="rail__track" id="films-track" aria-label="Studio films and starter files" tabindex="0" data-rail-track>
       {studioFilms.map(({ title, label, still, clip, alt, width, height, ratio }) => (
         <li class="rail__item" data-rail-card style={`--film-ratio: ${width / height}`}>

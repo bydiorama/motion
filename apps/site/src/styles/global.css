@@ -80,7 +80,7 @@ code, .mono { font-family: var(--film-mono); }
 :focus-visible { outline: 2px solid var(--ui-bg-accent); outline-offset: 3px; }
 
 /* Motion. One set of Diorama UI durations and curves; movement is transform and opacity alone. */
-[data-rail-number], [data-copy-label] { display: inline-block; }
+[data-rail-number], [data-copy-label], [data-dock-readout], [data-dock-playing] b { display: inline-block; }
 @media screen and (prefers-reduced-motion: no-preference) {
   /* Not on the way to the section a visit opens at: that is there at once. */
   [data-filmstrip='ready']:not([data-landing]) { scroll-behavior: smooth; }
@@ -239,6 +239,7 @@ code, .mono { font-family: var(--film-mono); }
   .dock { transition: transform var(--ui-motion-deliberate), visibility 0s linear var(--ui-duration-slow); }
   .dock[data-open] { transition: transform var(--ui-motion-deliberate), visibility 0s; }
 }
+:root:has([data-pinned='true']) .dock { transition: none; }
 .dock__top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
 .dock__readout { color: var(--ui-text-primary); white-space: nowrap; }
 .dock__readout span { color: var(--film-code); }

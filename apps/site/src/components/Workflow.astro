@@ -15,8 +15,8 @@ const outputs = [['launch-16x9.mp4', '1920 Ã— 1080'], ['launch-4x5.mp4', '1080 Ã
 <Section id="workflow">
   <SectionHeading id="workflow" lead="From brief" tail="to local render" description="The studio and renderer read the same film file, so an export starts from the cut you reviewed." />
   <ol class="workflow-steps" data-workflow>
-    {steps.map(([index, command, title, description, kind], i) => (
-      <li data-reveal style={`--group: ${i}`}>
+    {steps.map(([index, command, title, description, kind]) => (
+      <li>
         <div class="workflow-steps__copy"><p class="workflow-steps__kicker"><b>{index}</b>{'   '}{command}</p><h3>{title}</h3><p>{description}</p></div>
         <figure class:list={['workflow-well', 'workflow-well--' + kind]} aria-label={title + ' example'} data-workflow-well={kind}>
           {kind === 'brief' && <div class="terminal">

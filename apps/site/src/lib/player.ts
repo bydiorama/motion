@@ -1,4 +1,4 @@
-import { reduced } from './motion';
+import { reduced, swapText } from './motion';
 import { createDirector, type Place, type Sequence } from './sequence';
 
 /** Plays the page's sequences: one at a time, as their stages reach the screen. */
@@ -10,7 +10,7 @@ export interface StageSequence extends Sequence {
   controls?: HTMLElement | null;
   /** What has to leave the screen before it plays again. The stage's chapter unless given. */
   scope?: HTMLElement;
-  /** Loads what it needs, once its stage is a screen and a half away. */
+  /** Load ahead of the stage, allowing for the long gaps between stacked phone panels. */
   prepare?(): void | Promise<void>;
   /** The page widths it applies to. */
   when?: MediaQueryList;
@@ -28,7 +28,7 @@ export function createPlayer(sequences: readonly StageSequence[]) {
     if (name === null) return;
     // A command runs; a move or a film plays.
     named.firstElementChild!.textContent = name.startsWith('motion ') ? 'running' : 'playing';
-    named.lastElementChild!.textContent = name;
+    swapText(named.lastElementChild!, name);
   });
   const dock = document.querySelector<HTMLElement>('[data-dock]');
   const prepared = new Set<StageSequence>();
@@ -58,7 +58,7 @@ export function createPlayer(sequences: readonly StageSequence[]) {
     const places = boxes.map(({ stage, scope }, i): Place => ({ stage: edges(stage), scope: edges(scope), off: sequences[i].when?.matches === false }));
     if (!reduced.matches) places.forEach(({ stage, off }, i) => {
       const sequence = sequences[i];
-      if (off || prepared.has(sequence) || stage.top > view * 2.5 || stage.bottom < -view * 1.5) return;
+      if (off || prepared.has(sequence) || stage.top > view + Math.max(1080, view * 1.5) || stage.bottom < -view * 1.5) return;
       prepared.add(sequence);
       Promise.resolve(sequence.prepare?.()).then(lookSoon, () => {});
     });

@@ -35,7 +35,7 @@ const parts = (text: string) => text.split('`').map((part, i) => ({ part, code: 
     </nav>
     <div class="library-rows">
       {examples.map(({ id, lead, tail, body, cta, href }) => (
-        <article class:list={['library-example', 'library-example--' + id]} id={'library-' + id} data-library-row={id} data-reveal>
+        <article class:list={['library-example', 'library-example--' + id]} id={'library-' + id} data-library-row={id}>
           <div class="library-example__copy">
             <h3>{lead}<br /><span class="quiet">{tail}</span></h3>
             <p>{parts(body).map(({ part, code }) => code ? <code>{part}</code> : part)}</p>

@@ -10,7 +10,7 @@ function page(reduced = false, ready = () => true) {
   const names: (string | null)[] = [];
   const stages = [1000, 1600];
   const director = createDirector(
-    stages.map((_, i) => ({ length: 2, seek: time => { times[i] = time; }, name: 'move/' + i, ready })),
+    stages.map((_, i) => ({ length: 2, visible: .6, seek: time => { times[i] = time; }, name: 'move/' + i, ready })),
     name => names.push(name),
   );
   const state = { scroll: 0, reduced };
@@ -26,7 +26,7 @@ function page(reduced = false, ready = () => true) {
   return { director, times, names, state, scroll, play, look };
 }
 
-test('a stage takes its starting state off screen and plays once 60% of it is clear of the dock', () => {
+test('a stage takes its starting state off screen and plays once the requested 60% of it is clear of the dock', () => {
   const { director, times, scroll, play, names } = page();
   assert.deepEqual(times, [0, 0]);
   scroll(375);
@@ -75,6 +75,29 @@ test('one that no longer shows enough gives way to one that does', () => {
   assert.ok(Math.abs(times[0] - 0.5) < 1e-6);
 });
 
+test('the terminal waits for its actions above the dock, pauses behind it and resumes in place', () => {
+  let at = 0;
+  const director = createDirector([{ name: 'export', length: 1, visible: 1, seek: t => { at = t; } }]);
+  const place = (top: number) => {
+    const stage = { top, bottom: top + 240 };
+    director.place({ screen: 720, view: 627, reduced: false, places: [{ stage, scope: stage }] });
+  };
+  place(760);
+  place(425);
+  assert.equal(director.phase(0), 'armed');
+  place(385);
+  director.advance(.04);
+  place(390);
+  assert.equal(director.phase(0), 'playing');
+  place(425);
+  director.advance(.04);
+  assert.equal(director.phase(0), 'paused');
+  assert.equal(at, .04);
+  place(382);
+  director.advance(.04);
+  assert.equal(at, .08);
+});
+
 test('a stage scrolled past without playing comes to rest off screen', () => {
   const { director, times, scroll } = page();
   scroll(200);
@@ -85,14 +108,14 @@ test('a stage scrolled past without playing comes to rest off screen', () => {
   assert.equal(director.phase(0), 'armed');
 });
 
-test('a stage taller than the view starts when it fills 60% of it', () => {
+test('a tall stage starts once it fills the clear view except for its outer 7%', () => {
   let time = NaN;
   const director = createDirector([{ length: 2, name: 'tall', seek: value => { time = value; } }]);
   const at = (top: number) => director.place({ screen: 900, view: 800, reduced: false, places: [{ stage: { top, bottom: top + 2000 }, scope: { top, bottom: top + 2000 } }] });
   at(1000);
-  at(330);
+  at(65);
   assert.equal(director.phase(0), 'armed');
-  at(310);
+  at(55);
   assert.equal(director.phase(0), 'playing');
   assert.equal(time, 0);
 });

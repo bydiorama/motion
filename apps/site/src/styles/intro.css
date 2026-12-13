@@ -28,8 +28,19 @@
 .intro-field picture { visibility: hidden; }
 .intro-field picture:first-child { visibility: inherit; }
 .intro-field img { object-fit: fill; }
+:is(.intro-field, .intro-matte) canvas { position: absolute; inset: 0; image-rendering: pixelated; max-width: none; }
+.intro-seed { display: inline-block; font: inherit; }
+.intro-stage .intro-grid { position: absolute; inset: 0 auto auto calc(100% + 6px); width: 44px; color: var(--muted); }
+.intro-grid svg { background: var(--ui-bg-base); border-radius: 50%; padding: 8px; box-sizing: content-box; }
+.intro-grid:not([data-paused]) path:last-child, .intro-grid[data-paused] path:first-child { display: none; }
 .intro-open { pointer-events: none; }
 .intro-scene { pointer-events: auto; }
+.intro-stage .intro-actions { position: relative; }
+@media (max-width: 370px) {
+  .intro-stage .intro-grid { left: 100%; }
+  .intro-scene .intro-actions { gap: 12px; }
+  .intro-scene .intro-actions .pill { padding-inline: 14px; }
+}
 .intro-story, .intro-end { pointer-events: none; }
 .intro-end :is(a,button) { pointer-events: auto; }
 .intro-stage::after { content: ''; position: absolute; inset: 0 -1px; border-inline: var(--line); pointer-events: none; }
@@ -98,7 +109,9 @@
 
 .intro-preview { top: 45.22%; translate: 0 -50%; right: var(--inset); width: calc(50% - var(--inset)); }
 .intro-matte { position: absolute; inset: 0; border-radius: inherit; background: #12141c; }
-.intro-matte::before { content: ''; position: absolute; inset: 0 0 74px; background: url('/media/filmstrip/intro/echo.png') center / cover; border-radius: 23px 23px 0 0; }
+.intro-matte > div { position: absolute; inset: 0 0 74px; overflow: hidden; border-radius: 23px 23px 0 0; }
+.intro-matte picture { position: absolute; top: 50%; translate: 0 -50%; width: 100%; }
+.intro-matte img { width: 100%; }
 .intro-screen {
   position: relative; display: grid; place-items: center; aspect-ratio: 638/360;
   font: 300 min(10.14vw, 146px) / 1.1 var(--ui-font-display); letter-spacing: -.058em;
@@ -206,7 +219,7 @@
     top: calc((var(--live) - 9px) * .5); left: var(--inset); translate: none;
     width: min(100% - 2 * var(--inset), 400px, (var(--live) - 202px) * .67);
   }
-  .intro-matte::before { bottom: 58px; }
+  .intro-matte > div { bottom: 58px; }
   .intro-screen { aspect-ratio: 324/184; font-size: min(18.975vw, 92px, (var(--live) - 202px) * .153); }
   .intro-editor { gap: 8px; padding-inline: 12px; height: 58px; font-size: 13px; }
   .intro-editor [data-copies] { width: 36px; min-height: 36px; position: relative; }

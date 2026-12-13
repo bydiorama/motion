@@ -6,7 +6,7 @@ import { progress, resolveEase } from '../../../../src/core/ease.ts';
 import { slantWipe } from '../../../../src/primitives/transition/slant-wipe.ts';
 import { rowLag, rowLayout, stripWipe } from '../../../../src/primitives/transition/strip-wipe.ts';
 import { clickAt, cursorClick } from '../../../../src/primitives/ui/cursor-click.ts';
-import { craft, drift, install } from './closing';
+import { craft, install } from './closing';
 import { media, motionStyles } from './content';
 import { loadFilm, mountFilm, type Mounted } from './film';
 import { films, type Rail, type Stagehand } from './films';
@@ -29,11 +29,15 @@ function workflowWindows(root: HTMLElement): Window[] {
   const drawnAt = [NaN, NaN, NaN];
   /** A window's ground waits at the dim steps of its own colour and comes up as its turn starts. */
   const light = (well: number, time: number) => {
-    const k = progress(time, 0, 0.4, snap);
+    const k = progress(time, 0, .66, glide);
     if (k === drawnAt[well]) return;
     drawnAt[well] = k;
     if (k >= 1) grounds[well].hide();
-    else grounds[well].draw((_, __, level) => level * mix(0.5, 1, k), mix(0.5, 1, k));
+    else grounds[well].draw((x, y, level) => {
+      const along = x / grounds[well].still!.columns + .18 * y / grounds[well].still!.rows;
+      const front = 1.7 * k - along;
+      return level * mix(.58, 1, clamp(front * 3)) + Math.max(0, 1 - Math.abs(front - .15) * 5);
+    }, mix(.58, 1, k));
   };
 
   const answers = all(brief, '[data-answer]');
@@ -49,27 +53,27 @@ function workflowWindows(root: HTMLElement): Window[] {
 
   return [
     {
-      stage: brief, tiles: grounds[0], name: 'motion wizard', length: 1.6,
+      stage: brief, tiles: grounds[0], name: 'motion wizard', length: 1.92,
       seek(time) {
         light(0, time);
         // One press of the arrow key at a time, from the last answer up to the first.
         const last = answers.length - 1;
-        const at = answers.slice(1).reduce((row, _, press) => row - progress(time, 0.3 + press * 0.22, 0.12, snap), last);
+        const at = answers.slice(1).reduce((row, _, press) => row - progress(time, .32 + press * .26, .17, snap), last);
         cursor.style.setProperty('--answer', at.toFixed(3));
         answers.forEach((answer, i) => answer.classList.toggle('chosen', i === Math.round(at)));
-        ruler.style.setProperty('--at', (filled * progress(time, 1, 0.5, glide)).toFixed(4));
+        ruler.style.setProperty('--at', (filled * progress(time, 1.04, .5, glide)).toFixed(4));
       },
     },
     {
-      stage: review, tiles: grounds[1], name: 'motion preview', length: 1.6,
+      stage: review, tiles: grounds[1], name: 'motion preview', length: 2.08,
       seek(time) {
         light(1, time);
         checks.forEach((check, i) => {
-          const k = progress(time, 0.2 + i * 0.3, 0.2, snap);
+          const k = progress(time, .24 + i * .32, .25, snap);
           bring(check.querySelector<HTMLElement>('b')!, k, 4);
           wake(check, k);
         });
-        const done = progress(time, 1.15, 0.3, snap);
+        const done = progress(time, 1.23, .32, snap);
         bring(checked, done, 0);
         bring(note, done, 0);
         // Dim until the checks are done, and usable all the while.
@@ -77,11 +81,11 @@ function workflowWindows(root: HTMLElement): Window[] {
       },
     },
     {
-      stage: output, tiles: grounds[2], name: 'motion render', length: 1.5,
+      stage: output, tiles: grounds[2], name: 'motion render', length: 2.05,
       seek(time) {
         light(2, time);
-        outputs.forEach((file, i) => wake(file, progress(time, 0.2 + i * 0.22, 0.3, snap)));
-        actions.forEach((action, i) => wake(action, progress(time, 0.95 + i * 0.1, 0.4, snap)));
+        outputs.forEach((file, i) => wake(file, progress(time, .24 + i * .24, .32, snap)));
+        actions.forEach((action, i) => wake(action, progress(time, 1.08 + i * .12, .32, snap)));
       },
     },
   ];
@@ -93,15 +97,16 @@ function workflow(): StageSequence[] {
   const windows = workflowWindows(root);
   const stacked = matchMedia('(max-width: 800px)');
   const beside = matchMedia('(min-width: 801px)');
+  const terminals = all(root, '.terminal');
   const starts = windows.map((_, i) => windows.slice(0, i).reduce((sum, { length }) => sum + length, 0));
   return [
     {
-      stage: root, parts: windows.map(({ stage }) => stage), when: beside, length: starts[2] + windows[2].length,
+      stage: root, parts: terminals, visible: 1, when: beside, length: starts[2] + windows[2].length,
       ...drawn(...windows.map(({ tiles }) => tiles)),
       name: time => windows.findLast((_, i) => time >= starts[i])!.name,
       seek: time => windows.forEach(({ seek }, i) => seek(Math.max(0, time - starts[i]))),
     },
-    ...windows.map(({ stage, tiles, name, length, seek }) => ({ stage, scope: stage.closest('li')!, when: stacked, name, length, seek, ...drawn(tiles) })),
+    ...windows.map(({ stage, tiles, name, length, seek }, i) => ({ stage, parts: [terminals[i]], visible: 1, scope: stage.closest('li')!, when: stacked, name, length, seek, ...drawn(tiles) })),
   ];
 }
 
@@ -123,9 +128,11 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
   image.parentElement!.append(host);
   /** `type/block-reveal` on three lines, as long as the library makes it. */
   const SCENE = 2.05;
-  const SWEEP = SCENE + 0.5;
-  const LENGTH = SWEEP + 1.2;
-  const crossing = resolveEase('ui.default');
+  const SWEEP = SCENE + .68;
+  const CROSS = 1.38;
+  const LENGTH = SWEEP + CROSS + .63;
+  // Ease in and out at the edges. Give the dither band time to cross the words.
+  const crossing = resolveEase('sine.inOut');
   let film: Mounted | null = null;
   let still = false;
   return {
@@ -143,8 +150,13 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
     ready: () => still && film !== null,
     seek(time) {
       host.hidden = time >= SWEEP;
-      if (time < SWEEP) film?.seek(Math.min(time, SCENE + 0.3));
-      sweep.hold(start, end, time < SWEEP ? 0 : crossing(clamp((time - SWEEP) / (LENGTH - SWEEP))));
+      // Keep the first themed still readable while the stage waits below the
+      // fold. Let the growing blocks cover it before their words are revealed.
+      if (time < SWEEP) {
+        host.style.opacity = String(progress(time, .25, .39, glide));
+        film?.seek(Math.min(time, SCENE + .3));
+      }
+      sweep.hold(start, end, time < SWEEP ? 0 : crossing(clamp((time - SWEEP) / CROSS)));
     },
   };
 }
@@ -170,11 +182,11 @@ function direction({ files, hold }: Tune): StageSequence {
   const params = defaults(cursorClick.params);
   // The button goes down, drags, and comes up with the move's own ring.
   const DOWN = clickAt(params);
-  const DRAG = 0.8;
+  const DRAG = 1.02;
   const RISE = cursorClick.duration({}, params, context) - DOWN;
-  const CUT = DOWN + DRAG + RISE + 0.3;
-  const WRITE = 1.6;
-  const LENGTH = CUT + WRITE + 0.3;
+  const CUT = DOWN + DRAG + RISE + .52;
+  const WRITE = 1.36;
+  const LENGTH = CUT + WRITE + .7;
   const [film, final] = [tickOf(0.8), tickOf(1.2)];
   const drag = resolveEase([0.45, 0, 0.15, 1]);
   const write = resolveEase('quart.inOut');
@@ -203,7 +215,7 @@ function direction({ files, hold }: Tune): StageSequence {
   };
 
   return {
-    stage: files, length: LENGTH,
+    stage: files, parts: [files.querySelector<HTMLElement>('.direction-code')!, slider], length: LENGTH,
     name: time => time < CUT ? cursorClick.slug : stripWipe.slug,
     seek(time) {
       if (!cursor) lay();
@@ -246,10 +258,10 @@ function moves(stage: HTMLElement): StageSequence {
   tiles.canvas.after(next);
   const params = { slant: 20, drift: 8, direction: 'left' };
   /** The bright tile comes to rest at the right edge, and the wipe takes it from there. */
-  const RUN = 1.7;
-  const WIPE = 1.75;
+  const RUN = 1.52;
+  const WIPE = RUN + .31;
   const CROSS = Number(slantWipe.duration);
-  const LENGTH = WIPE + CROSS + 0.4;
+  const LENGTH = WIPE + CROSS + .62;
   let curve: number[] = [];
   return {
     stage, scope: stage.closest<HTMLElement>('article')!, name: slantWipe.slug, length: LENGTH, ...drawn(tiles),
@@ -271,7 +283,8 @@ function moves(stage: HTMLElement): StageSequence {
         const behind = head - column;
         const passed = clamp(behind / 3 + 0.5);
         const near = Math.hypot(behind, row - curve[column]);
-        return Math.max(level * mix(DIM, 0.6, passed),near < 3 ? TOP_LEVEL + 0.5 - near * 1.5 : 0);
+        const wake = behind > 0 ? Math.exp(-behind / 9) * Math.max(0, 1 - Math.abs(row - curve[column]) / 5) : 0;
+        return Math.max(level * (mix(DIM, .6, passed) + .36 * wake), near < 3 ? TOP_LEVEL + .5 - near * 1.5 : 0);
       }, 0.5);
     },
   };
@@ -291,17 +304,17 @@ function stories(stage: HTMLElement): StageSequence {
   // The library's chart: the baseline first, then each bar after the last.
   const LINE = 0.4;
   const GROW = 0.9;
-  const STAGGER = 0.07;
-  const PLAY = 1.9;
-  const LENGTH = 4.5;
+  const STAGGER = .09;
+  const PLAY = 1.94;
+  const LENGTH = 4.92;
   let tops: number[] = [];
   const owner = (column: number) => beats.findIndex(([, from, to]) => column >= from && column <= to);
   return {
     stage, scope: stage.closest<HTMLElement>('article')!, length: LENGTH, ...drawn(tiles),
     name: time => time < PLAY ? 'scene/bar-chart' : 'narrative/feature-announcement',
     seek(time) {
-      const passing = time >= PLAY && time < LENGTH;
-      const head = mix(beats[0][1], beats[6][2] + 1, progress(time, PLAY, LENGTH - PLAY - 0.3, even));
+      const passing = time >= PLAY && time < LENGTH - .43;
+      const head = mix(beats[0][1], beats[6][2] + 1, progress(time, PLAY, LENGTH - PLAY - .43, even));
       const current = passing ? beats.findIndex(([, , to]) => head <= to + 1) : -1;
       const label = current < 0 ? span : beats[current][0];
       if (beat.textContent !== label) beat.textContent = label;
@@ -315,7 +328,7 @@ function stories(stage: HTMLElement): StageSequence {
       const line = progress(time, 0, LINE, grow);
       const heights = beats.map((_, i) => progress(time, LINE / 2 + i * STAGGER, GROW, grow));
       // The bars wait a little dimmer for the playhead, and are back to the still as it leaves.
-      const dim = progress(time, PLAY - 0.3, 0.3, even) * (1 - progress(time, LENGTH - 0.4, 0.4, even));
+      const dim = progress(time, PLAY - 0.3, 0.3, even) * (1 - progress(time, LENGTH - .7, .27, even));
       tiles.draw((column, row, level) => {
         const bar = owner(column);
         // The chart waits dim and whole; the move draws it over itself.
@@ -340,8 +353,8 @@ function styles(stage: HTMLElement): StageSequence[] {
   /** A wave of light runs down the columns once a beat. `strength` 0 is the still. */
   const pulse = (time: number, beat: number, strength: number) => {
     const rows = tiles.still?.rows ?? 1;
-    tiles.draw((_, row, level) => {
-      const behind = (time / beat) * 1.3 - row / rows;
+    tiles.draw((column, row, level) => {
+      const behind = (time / beat) * 1.3 - row / rows - .09 * Math.sin(column * .18);
       const wave = behind - Math.floor(behind / 1.3) * 1.3;
       const light = Math.exp(-((wave / 0.28) ** 2)) + Math.exp(-(((wave - 1.3) / 0.12) ** 2));
       return level * mix(1, 0.5 + 0.75 * light, strength);
@@ -349,7 +362,7 @@ function styles(stage: HTMLElement): StageSequence[] {
   };
   const [first, then] = ['editorial-type', 'dark-showcase'];
   const TURN = 2 * beatOf(first);
-  const LENGTH = TURN + beatOf(then) + 0.4;
+  const LENGTH = TURN + beatOf(then) + .65;
   let choice = then;
   const choose = (name: string) => { for (const input of inputs) input.checked = input.value === name; };
   const pace: StageSequence = {
@@ -374,8 +387,8 @@ function styles(stage: HTMLElement): StageSequence[] {
     seek(time) {
       choose(time < TURN ? first : then);
       if (time >= LENGTH) return tiles.hide();
-      if (time < TURN) pulse(time, beatOf(first), 1);
-      else pulse(time - TURN, beatOf(then), clamp((LENGTH - time) / 0.4));
+      if (time < TURN) pulse(time, beatOf(first), clamp((TURN - time) / .22));
+      else pulse(time - TURN, beatOf(then), clamp((time - TURN) / .22) * clamp((LENGTH - time) / .65));
     },
   }, pace];
 }
@@ -398,10 +411,10 @@ function footage(stage: HTMLElement): StageSequence {
   typed.textContent = lines;
   command.replaceChildren(typed, rest);
   command.style.whiteSpace = 'pre-line';
-  const TYPE = 1.7;
-  const FILM = 1.9;
-  const FILMING = 1.6;
-  const LENGTH = 4.4;
+  const TYPE = 1.48;
+  const FILM = TYPE + .32;
+  const FILMING = 1.68;
+  const LENGTH = FILM + FILMING + 1.36;
   return {
     stage, scope: stage.closest<HTMLElement>('article')!, length: LENGTH, ...drawn(tiles),
     name: time => time < FILM ? 'motion record' : 'rig/footage-plane',
@@ -429,7 +442,8 @@ function footage(stage: HTMLElement): StageSequence {
         const flat = [mix(left[1], edges[0], turned), mix(right[1], edges[1], turned)];
         const across = (column - flat[0]) / (flat[1] - flat[0]);
         const from = Math.round(edges[0] + across * (edges[1] - edges[0]));
-        return turned < 1 ? levelAt(still, from, row) * mix(0.55, 1, Math.max(turned, 0)) * shown : level;
+        const scan = Math.max(0, 1 - Math.abs(down - filming * 1.3 + .15) * 7);
+        return turned < 1 ? levelAt(still, from, row) * mix(.55, 1, turned) * shown * (1 + scan * .42) : level;
       }, turned);
     },
   };
@@ -455,5 +469,4 @@ export function startStages({ rail, theme, tune }: Parts) {
     ...(rail ? films(rail, stagehand) : []), ...(theme ? [brand(theme)] : []), ...workflow(), ...(tune ? [direction(tune)] : []), ...library(),
     ...craft(), ...install(),
   ]);
-  drift();
 }
