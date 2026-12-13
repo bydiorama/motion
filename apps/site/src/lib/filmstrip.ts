@@ -355,7 +355,8 @@ export function filmstrip() {
   reduced.addEventListener('change', measure);
   canPin.addEventListener('change', measure);
   window.addEventListener('resize', measure, { passive: true });
-  new ResizeObserver(measure).observe(document.querySelector('main')!);
+  // On the next frame: measuring sets the pin's length, which resizes what is observed.
+  new ResizeObserver(() => requestAnimationFrame(measure)).observe(document.querySelector('main')!);
   document.fonts.ready.then(measure);
   measure();
   root.dataset.filmstrip = 'ready';

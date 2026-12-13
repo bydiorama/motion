@@ -167,12 +167,18 @@ function copyActions() {
       try {
         await navigator.clipboard.writeText(button.dataset.copy ?? '');
         swapText(feedback, 'Copied');
+        button.dataset.copied = '';
         if (status) status.textContent = 'Copied to clipboard.';
       } catch {
         swapText(feedback, 'Retry');
+        delete button.dataset.copied;
         if (status) status.textContent = 'Could not copy to clipboard. Check browser permissions and try again.';
       }
-      timer = setTimeout(() => { swapText(feedback, label ?? ''); if (status) status.textContent = ''; }, 2000);
+      timer = setTimeout(() => {
+        swapText(feedback, label ?? '');
+        delete button.dataset.copied;
+        if (status) status.textContent = '';
+      }, 2000);
     });
   }
 }

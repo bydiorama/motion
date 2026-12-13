@@ -47,7 +47,7 @@ export interface Moment {
 
 /** How much of a stage has to show before it starts: its own height, or the view's if it is taller. */
 const START = 0.6;
-/** A long gap between frames, such as a hidden tab, counts as one slow frame. */
+/** A long gap between frames, such as a hidden tab, counts as one slow frame. A frame dated before the start counts as none. */
 const LONGEST_FRAME = 0.064;
 
 const showing = ({ top, bottom }: Edges, view: number) => Math.max(0, Math.min(bottom, view) - Math.max(top, 0));
@@ -144,7 +144,7 @@ export function createDirector(sequences: readonly Sequence[], onName: (name: st
       const item = playing;
       if (!item) return;
       const { length, clock, name } = item.sequence;
-      const time = Math.min(length, clock ? clock.now() : item.time + Math.min(elapsed, LONGEST_FRAME));
+      const time = Math.min(length, clock ? clock.now() : item.time + Math.max(0, Math.min(elapsed, LONGEST_FRAME)));
       draw(item, time);
       if (time >= length) {
         halt(item, 'done');

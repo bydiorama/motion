@@ -92,7 +92,8 @@ export function createPlayer(sequences: readonly StageSequence[]) {
   addEventListener('scroll', lookSoon, { passive: true });
   addEventListener('resize', measure, { passive: true });
   document.addEventListener('visibilitychange', () => director.hold(document.hidden));
-  new ResizeObserver(measure).observe(document.querySelector('main')!);
+  // On the next frame: drawing a stage inside the callback could resize what it observes.
+  new ResizeObserver(() => requestAnimationFrame(measure)).observe(document.querySelector('main')!);
   reduced.addEventListener('change', look);
   measure();
 

@@ -159,9 +159,43 @@ test('what the visitor asks for plays first, from the start, even with reduced m
   assert.equal(times[0], 2);
 });
 
+test('one that waits as it rests gets ready on screen, and is told when its turn is over', () => {
+  const times: number[] = [];
+  let loaded = false;
+  let over = 0;
+  const director = createDirector([{ length: 1, name: 'clip', anytime: true, ready: () => loaded, seek: time => times.push(time), rest: () => { over++; } }]);
+  const look = (top: number) => {
+    const edges = { top, bottom: top + 300 };
+    director.place({ places: [{ stage: edges, scope: edges }], screen: VIEW, view: VIEW - DOCK, reduced: false });
+  };
+  look(200);
+  assert.equal(director.phase(0), 'rest');
+  loaded = true;
+  look(200);
+  assert.equal(director.phase(0), 'playing');
+  look(-400);
+  assert.deepEqual([director.phase(0), over, times.at(-1)], ['armed', 1, 0]);
+});
+
+test('one that gives way goes back to rest and does not start again this visit', () => {
+  const { director, times, names, scroll, play, look } = page();
+  scroll(400);
+  play(0.1);
+  director.drop(0);
+  assert.equal(director.phase(0), 'rest');
+  assert.equal(times[0], 2);
+  assert.equal(names.at(-1), null);
+  look();
+  assert.equal(director.playing, false);
+  scroll(0);
+  assert.equal(director.phase(0), 'armed');
+});
+
 test('a hidden tab or a stall does not skip ahead', () => {
   const { director, times, scroll } = page();
   scroll(400);
+  director.advance(-0.004); // The first frame can be dated a little before the start.
+  assert.equal(times[0], 0);
   director.advance(30);
   assert.ok(times[0] < 0.1);
 });

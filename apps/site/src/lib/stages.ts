@@ -6,40 +6,17 @@ import { progress, resolveEase } from '../../../../src/core/ease.ts';
 import { slantWipe } from '../../../../src/primitives/transition/slant-wipe.ts';
 import { rowLag, rowLayout, stripWipe } from '../../../../src/primitives/transition/strip-wipe.ts';
 import { clickAt, cursorClick } from '../../../../src/primitives/ui/cursor-click.ts';
+import { craft, drift, install } from './closing';
 import { media, motionStyles } from './content';
 import { loadFilm, mountFilm, type Mounted } from './film';
 import { films, type Rail, type Stagehand } from './films';
 import { reduced } from './motion';
 import { createPlayer, type StageSequence } from './player';
 import { clamp } from './position';
+import { all, bring, context, defaults, DIM, drawn, even, glide, grow, mix, snap, trace, travel, wake } from './stagecraft';
 import type { createThemeSweep } from './sweep';
 import { createTiles, levelAt, TOP_LEVEL, type Tiles } from './tiles';
 import { tickOf, tickX, type Tune } from './tune';
-
-const snap = resolveEase('snap.out');
-const glide = resolveEase('cubic.inOut');
-const travel = resolveEase('sine.inOut');
-const grow = resolveEase('quint.out');
-const even = resolveEase('linear');
-const mix = (from: number, to: number, k: number) => from + (to - from) * k;
-/** The library's moves read their curves from the film they are in. Here that is the page. */
-const context = { ease: resolveEase } as unknown as Parameters<typeof slantWipe.apply>[4];
-
-const all = (root: ParentNode, selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
-/** Brings an element in by `k`, rising a few px. At 1 it is back to its own styles. */
-function bring(element: HTMLElement, k: number, rise = 6) {
-  element.style.opacity = k >= 1 ? '' : k.toFixed(3);
-  element.style.transform = k >= 1 || !rise ? '' : `translateY(${((1 - k) * rise).toFixed(2)}px)`;
-}
-
-/** What has not had its turn yet waits at this strength, so a stage is never an empty panel. */
-const DIM = 0.35;
-const wake = (element: HTMLElement, k: number) => bring(element, mix(DIM, 1, k), 0);
-/** The tiles load as their stage comes near, and the sequence waits for them. */
-const drawn = (...tiles: Tiles[]) => ({
-  prepare: () => Promise.all(tiles.map(each => each.load())).then(() => {}),
-  ready: () => tiles.every(({ still }) => still !== null),
-});
 
 /* Workflow: three windows, left to right. Stacked on a phone, each plays as it arrives. */
 interface Window { length: number; name: string; stage: HTMLElement; tiles: Tiles; seek(time: number): void }
@@ -199,7 +176,7 @@ function direction({ files, hold }: Tune): StageSequence {
     return { row, lead, now: row.querySelector<HTMLElement>('.code-row__now')!, was: row.querySelector<HTMLElement>('.code-row__was')! };
   });
 
-  const params = Object.fromEntries(Object.entries(cursorClick.params).map(([key, spec]) => [key, spec.default]));
+  const params = defaults(cursorClick.params);
   // The button goes down, drags, and comes up with the move's own ring.
   const DOWN = clickAt(params);
   const DRAG = 0.8;
@@ -282,24 +259,7 @@ function moves(stage: HTMLElement): StageSequence {
   const WIPE = 1.75;
   const CROSS = Number(slantWipe.duration);
   const LENGTH = WIPE + CROSS + 0.4;
-  /** The curve's height in each column: the middle of its brightest tiles. */
   let curve: number[] = [];
-  const trace = () => {
-    const { columns, rows } = tiles.still!;
-    // A column cut by the edge has no whole tiles, so it keeps the height of the one before.
-    let last = rows / 2;
-    return Array.from({ length: columns }, (_, column) => {
-      let weight = 0;
-      let sum = 0;
-      for (let row = 0; row < rows; row++) {
-        const bright = levelAt(tiles.still!, column, row) ** 4;
-        weight += bright;
-        sum += bright * row;
-      }
-      if (weight) last = sum / weight;
-      return last;
-    });
-  };
   return {
     stage, scope: stage.closest<HTMLElement>('article')!, name: slantWipe.slug, length: LENGTH, ...drawn(tiles),
     seek(time) {
@@ -314,7 +274,7 @@ function moves(stage: HTMLElement): StageSequence {
       slantWipe.apply(tiles.canvas, next, wiping, params, context);
       // The outgoing frame does not change while it is wiped away.
       if (wiping > 0) return;
-      if (!curve.length) curve = trace();
+      if (!curve.length) curve = trace(tiles.still!);
       const head = mix(-4, curve.length - 2, progress(time, 0, RUN, travel));
       tiles.draw((column, row, level) => {
         const behind = head - column;
@@ -502,5 +462,7 @@ export function startStages({ rail, theme, tune }: Parts) {
   };
   player = createPlayer([
     ...(rail ? films(rail, stagehand) : []), ...(theme ? [brand(theme)] : []), ...workflow(), ...(tune ? [direction(tune)] : []), ...library(),
+    ...craft(), ...install(),
   ]);
+  drift();
 }

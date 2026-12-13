@@ -307,62 +307,86 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
 
 /* 07–10 — Craft, questions, install and footer */
 .craft-details { display: grid; grid-template-columns: min(30%, 380px) minmax(0, 800px); justify-content: space-between; gap: 24px; border-top: var(--line); padding: 40px var(--inset) 64px; }
-.craft-details__intro { display: grid; justify-items: start; align-content: start; gap: var(--ui-space-2xl); color: var(--film-meta); }
+.craft-details__intro { display: grid; justify-items: start; align-content: start; gap: 20px; color: var(--film-meta); }
 .craft-details__intro code { font-size: 14px; color: var(--film-code); }
-.craft-details__intro a { color: var(--ui-text-primary); }
+.craft-details__intro a { margin-top: 12px; color: var(--ui-text-primary); }
+.craft-details__intro a svg { color: var(--film-meta); }
+.craft-rules { --edge: 1px solid #ffffff14; }
 .craft-rules__head, .craft-rules li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.craft-rules__head { margin-bottom: 16px; }
-.craft-rules li > div { min-height: 136px; padding: 24px; display: grid; align-content: space-between; gap: 8px; font-size: 20px; line-height: 28px; border-inline: var(--line); border-top: var(--line); }
+.craft-rules__head { margin-bottom: 16px; color: var(--film-quiet); }
+.craft-rules__head i { display: none; }
+.craft-rules li { position: relative; }
+.craft-rules li > div { display: flex; gap: 16px; min-height: 137px; padding: 24px; border-inline: var(--edge); border-top: var(--edge); letter-spacing: -.01em; }
 .craft-rules li:first-child > div { border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0; }
-.craft-rules li:last-child > div { border-bottom: var(--line); border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg); }
-.craft-rules li > div:first-child { color: var(--film-meta); }
-.craft-rules li > div:first-child span { justify-self: end; border: var(--line); border-radius: 50%; width: 28px; height: 28px; text-align: center; font-size: 15px; }
-.craft-rules li > div:last-child { background: var(--film-window); }
-.craft-rules code { color: var(--film-meta); font-size: 12px; line-height: 16px; }
-.craft-rules code::before { content: '▪'; margin-right: 8px; color: var(--ui-bg-accent); }
-.craft-statement { min-height: 494px; display: flex; justify-content: end; flex-direction: column; gap: 36px; padding: 64px var(--inset); background: url('/media/filmstrip/craft.png') center top / cover no-repeat; }
-.craft-statement p:first-child { max-width: 1000px; font: 300 clamp(30px, 3vw, 42px) / 1.18 var(--ui-font-display); letter-spacing: -.035em; }
-.craft-statement p:first-child span { color: #b7aaa4; }
-.craft-statement p:last-child { color: #ccc2bd; font-size: 14px; }
+.craft-rules li:last-child > div { border-bottom: var(--edge); border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg); }
+.craft-rules__prompt { justify-content: space-between; color: var(--film-quiet); font: 400 20px / 28px var(--ui-font-body); }
+.craft-rules__arrow {
+  display: grid; place-items: center; align-self: end; flex: none; width: 28px; height: 28px; border: 1px solid #ffffff1a; border-radius: 50%;
+  background: #17191e; color: var(--film-meta); font: var(--type-control); letter-spacing: normal;
+}
+.craft-rules__arrow i { font-style: normal; }
+/* The arrow that crosses to the rule, while the row plays. */
+.craft-rules__arrow--crossing { position: absolute; z-index: 2; top: 0; left: 0; pointer-events: none; border-color: var(--ui-bg-accent); color: var(--ui-bg-accent); }
+.craft-rules li > .craft-rules__rule { flex-direction: column; justify-content: space-between; background: var(--film-window); color: var(--film-bright); font: 500 20px / 28px var(--ui-font-body); }
+.craft-rules code { display: flex; align-items: center; gap: 8px; color: var(--film-quiet); font: var(--type-mono-small); letter-spacing: normal; }
+.craft-rules code::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--film-mark); }
+.craft-statement { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: end; gap: 40px; min-height: 494px; padding: 64px var(--inset); overflow: hidden; }
+/* The copper ground drifts as the statement scrolls in, and is in place once it is all in view. */
+.craft-statement::before { content: ''; position: absolute; z-index: -1; inset: 0; background: url('/media/filmstrip/craft.png') center top / cover no-repeat; transform: translateY(calc(var(--drift, 0) * -1px)); }
+.craft-statement p:first-child { max-width: 1000px; color: var(--ui-text-primary); font: 300 clamp(30px, 2.78vw, 40px) / 1.25 var(--ui-font-display); letter-spacing: -.028em; }
+.craft-statement p:first-child span { color: #9c918a; }
+.craft-statement p:last-child { color: #b8ada6; font: 500 15px / 20px var(--ui-font-body); }
 .questions-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .setup { display: flex; justify-content: space-between; flex-direction: column; gap: 48px; padding-block: 40px; border-right: var(--line); }
 .setup .section-head { padding-block: 0; }
-.setup dl { width: min(calc(100% - var(--inset) * 2), 400px); margin-inline: var(--inset); border: var(--line); border-radius: var(--ui-radius-xl); padding: 8px 24px; background: var(--ui-bg-surface); }
-.setup dl div { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.setup dl div + div, .questions > div + div { border-top: var(--line); }
-.setup dt { font-weight: 500; font-size: 15px; }
-.setup dd { color: var(--film-meta); text-align: right; font: 12px / 16px var(--film-mono); }
+.setup dl {
+  width: min(calc(100% - var(--inset) * 2), 400px); margin-inline: var(--inset); padding: 8px 24px;
+  border: 1px solid #ffffff14; border-radius: var(--ui-radius-xl); background: var(--ui-bg-surface); box-shadow: inset 0 1px 0 #ffffff0f, 0 32px 64px -32px #00000080;
+}
+.setup dl div { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.setup dl div + div { border-top: 1px solid #ffffff14; }
+.setup dt { flex: none; font: 500 15px / 20px var(--ui-font-body); }
+.setup dd { color: var(--film-quiet); text-align: right; font: var(--type-mono); }
+.questions > div + div { border-top: var(--line); }
 .questions > div { display: grid; gap: 8px; padding: 28px var(--inset); }
-.questions h3, .install-route h3 { font: 500 20px / 26px var(--ui-font-display); letter-spacing: -.015em; }
-.questions p, .install-route p { color: var(--film-meta); }
-.install-body { padding-block: 96px 480px; background: var(--ui-bg-base) url('/media/filmstrip/install.png') center bottom / max(100%, 1440px) auto no-repeat; }
+.questions h3 { font: 500 20px / 28px var(--ui-font-display); letter-spacing: -.015em; }
+.questions p { color: var(--film-meta); line-height: 25px; }
+.install-body { --arc-width: max(100%, 1440px); isolation: isolate; overflow: hidden; padding-block: 96px 480px; background: var(--ui-bg-base) url('/media/filmstrip/install.png') center bottom / var(--arc-width) auto no-repeat; }
+/* While the arc draws, its own tiles lie over the still, fitted the same way. */
+.install-body > .stage-tiles { inset: auto auto 0 50%; width: var(--arc-width); max-width: none; height: auto; transform: translateX(-50%); -webkit-mask-image: linear-gradient(transparent, #000 20%); mask-image: linear-gradient(transparent, #000 20%); }
+.install-arc { position: absolute; inset: auto 0 72px; height: 320px; pointer-events: none; }
 .install-head { display: grid; gap: clamp(24px, 3.34vw, 48px); padding-inline: var(--inset); margin-bottom: 48px; }
-.install-head h2 { font: 300 clamp(100px, 16.666vw, 240px) / .9667 var(--ui-font-display); letter-spacing: -.065em; }
-.install-head p { color: var(--ui-text-muted); font: 400 22px / 30px var(--ui-font-body); }
+.install-head h2 { position: relative; font: 300 clamp(100px, 16.666vw, 240px) / .9667 var(--ui-font-display); letter-spacing: -.065em; }
+/* The title's own words wait dim under the ones that rise over them. */
+.install-title__rising { position: absolute; inset: 0; color: var(--ui-text-primary); pointer-events: none; }
+.install-head p { color: var(--film-soft); font: 400 22px / 30px var(--ui-font-body); letter-spacing: -.01em; }
 .install-routes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: var(--line); }
 .install-route { min-width: 0; padding: 32px var(--inset); }
 .install-route + .install-route { border-left: var(--line); }
-.install-route p { margin-top: 4px; font-size: 15px; }
+.install-route h3 { font: 500 20px / 24px var(--ui-font-display); letter-spacing: -.02em; }
+.install-route p { margin-top: 4px; color: var(--film-soft); font: var(--type-body); }
 .install-route__command {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-sm);
   width: 100%; min-height: var(--ui-field-lg-height); margin-top: 16px; padding: 7px 8px 7px 12px;
-  background: var(--ui-bg-base); border: var(--line); border-radius: 12px; text-align: left;
+  background: var(--ui-bg-base); border: 1px solid #ffffff1a; border-radius: 12px; text-align: left;
 }
 .install-route__command code { flex: 1 1 29ch; min-width: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
 .install-route__marketplace { display: inline-block; white-space: nowrap; overflow-wrap: normal; }
 .install-route__copy {
   display: grid; place-items: center; flex: 0 0 58px; min-height: var(--ui-control-md-height); margin-inline-start: auto;
-  border: var(--line); border-radius: var(--ui-radius-md); background: var(--ui-bg-muted);
-  font: 600 12px / 1 var(--ui-font-body);
+  border: 1px solid #ffffff26; border-radius: var(--ui-radius-md); background: #222632; box-shadow: inset 0 1px 0 #ffffff12, inset 0 -1px 0 #0006, 0 1px 3px #00000038;
+  font: 600 12px / 16px var(--ui-font-body); transition: color var(--ui-motion-micro), border-color var(--ui-motion-micro);
 }
+[data-copied] .install-route__copy { border-color: var(--ui-bg-accent); color: var(--ui-bg-accent); }
 .install-route__command:disabled { user-select: text; }
 .install-route__command:disabled .install-route__copy { display: none; }
 @media (hover: hover) {
   .install-route__command:enabled:hover { border-color: var(--ui-border-default); }
 }
 .install-route__command:active { border-color: var(--ui-border-strong); }
-.install-links { display: flex; gap: var(--ui-space-2xl); padding: 16px var(--inset) 0; }
-.install-links a { min-height: var(--ui-control-lg-height); }
+/* Links 20px tall, 24px under the rule, each with a 44px target. */
+.install-links { display: flex; gap: var(--ui-space-2xl); padding: 12px var(--inset) 0; margin-bottom: -12px; }
+.install-links a { min-height: var(--ui-control-lg-height); line-height: 20px; }
 
 @media (max-width: 1080px) {
   .library-example { padding-block: 32px; }
@@ -454,24 +478,34 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
   .library-example h3 { font-size: 26px; line-height: 30px; }
   .library-example__copy p { max-width: 320px; }
   .library-example__copy a { min-height: var(--ui-control-lg-height); font-size: 15px; line-height: 20px; }
-  .craft-details { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 24px var(--inset) 48px; }
-  .craft-details__intro { gap: 16px; }
-  .craft-details__intro a { min-height: var(--ui-control-lg-height); }
-  .craft-rules__head { grid-template-columns: 1fr auto; }
-  .craft-rules ol { display: grid; gap: 16px; }
+  .craft-details { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 28px var(--inset) 72px; }
+  .craft-details__intro p { max-width: 326px; }
+  .craft-details__intro a { min-height: var(--ui-control-lg-height); margin-top: 0; padding-inline: 16px; }
+  .craft-rules__head { display: flex; gap: 8px; }
+  .craft-rules__head i { display: inline; color: var(--film-faint); font-style: normal; }
+  .craft-rules ol { display: grid; gap: 12px; }
   .craft-rules li { grid-template-columns: 1fr; gap: 0; }
-  .craft-rules li > div { min-height: auto; padding: 18px; font-size: 18px; line-height: 25px; }
-  .craft-rules li > div:first-child { border-bottom: 0; border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0; }
-  .craft-rules li > div:first-child span { transform: rotate(90deg); }
-  .craft-rules li > div:last-child { border-bottom: var(--line); border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg); }
-  .craft-statement { min-height: 446px; padding: 48px var(--inset); }
+  .craft-rules li > div { min-height: 0; padding: 18px; }
+  /* Each pair is its own card, with the arrow on the line between its halves. */
+  .craft-rules li:nth-child(n) > .craft-rules__prompt { position: relative; padding-bottom: 16px; border-bottom: 0; border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0; font-size: 17px; line-height: 24px; }
+  .craft-rules__prompt p { max-width: 248px; }
+  .craft-rules__prompt .craft-rules__arrow { position: absolute; z-index: 1; right: 18px; bottom: -15px; }
+  .craft-rules__arrow i { transform: rotate(90deg); }
+  .craft-rules li:nth-child(n) > .craft-rules__rule { gap: 14px; border-bottom: var(--edge); border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg); font-size: 18px; line-height: 25px; }
+  .craft-statement { gap: 28px; min-height: 446px; padding: 48px var(--inset) 44px; }
+  .craft-statement p:first-child { font-size: clamp(26px, 6.67vw, 34px); line-height: 1.3077; letter-spacing: -.025em; }
   .questions-body { grid-template-columns: minmax(0, 1fr); }
-  .setup { border: 0; padding-block: 32px 36px; gap: 36px; }
-  .setup dl { padding-inline: 16px; }
+  .setup { border: 0; gap: 28px; }
+  .setup dl { padding: 4px 18px; border-radius: 20px; box-shadow: inset 0 1px 0 #ffffff0f, 0 24px 48px -24px #00000080; }
   .questions { border-top: var(--line); }
   .questions > div { padding: 24px var(--inset); }
-  .install-body { padding-block: 48px 280px; background-size: max(100%, 880px) auto; }
-  .install-head { margin-bottom: 36px; }
+  .questions > div:last-child { padding-bottom: 32px; }
+  .questions h3 { font-size: 18px; line-height: 25px; }
+  .questions p { line-height: 24px; }
+  .install-body { --arc-width: max(100%, 880px); padding-block: 48px 280px; }
+  .install-arc { bottom: 60px; height: 190px; }
+  .install-route h3 { font-size: 18px; }
+  .install-head { gap: 24px; margin-bottom: 36px; }
   .install-head h2 { max-width: 5ch; font-size: clamp(84px, 27.7vw, 150px); line-height: .926; }
   .install-head p { font-size: 18px; line-height: 26px; max-width: 310px; }
   .install-routes { grid-template-columns: minmax(0, 1fr); }
@@ -479,5 +513,5 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
   .install-route + .install-route { border-left: 0; border-top: var(--line); }
   .install-route__command:has(.install-route__marketplace) { min-height: 68px; }
   .install-route__command:has(.install-route__marketplace) .install-route__copy { align-self: start; }
-  .install-links { gap: 24px; flex-wrap: wrap; }
+  .install-links { gap: 0 28px; flex-wrap: wrap; padding-top: 36px; margin: 0; }
 }

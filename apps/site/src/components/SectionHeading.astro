@@ -1,8 +1,8 @@
 ---
-interface Props { id: string; lead: string; tail: string; description?: string }
-const { id, lead, tail, description } = Astro.props;
+interface Props { id: string; lead: string; tail: string; description?: string; /** It does not rise in. */ still?: boolean }
+const { id, lead, tail, description, still = false } = Astro.props;
 ---
-<header class="section-head" data-reveal>
+<header class="section-head" data-reveal={still ? undefined : ''}>
   <h2 id={id + '-title'}>{lead}<br /><span class="quiet">{tail}</span></h2>
   {description && <p>{description}</p>}
 </header>
