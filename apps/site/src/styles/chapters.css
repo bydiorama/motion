@@ -130,8 +130,16 @@
 .workflow-well--review { --ground: repeating-linear-gradient(78deg, transparent 0 25%, #2730aa 37%, transparent 45%); }
 .direction-files { --ground: radial-gradient(ellipse at 79% 33%, #334ae5, transparent 32%); }
 [data-library-stage=moves] { --ground: radial-gradient(ellipse 95% 90% at 90% 100%, transparent 86%, #8da4ff 94%, transparent); }
-[data-library-stage=stories] { --ground: linear-gradient(#100f17 28%, transparent 66%), repeating-linear-gradient(90deg, transparent 0 2%, #5748cb 2% 14%); }
-[data-library-stage=styles] { --ground: linear-gradient(transparent, #15120d 80%), repeating-linear-gradient(90deg, transparent 0 2%, #ca7312 2% 14%); }
+[data-library-stage=stories] {
+  --wash: linear-gradient(#100f17 28%, transparent 66%);
+  --bar: #5748cb;
+  --stride: min(var(--fit), round(nearest, (100% * 54 / 62 + var(--step)) / 7, var(--step)));
+}
+[data-library-stage=styles] {
+  --wash: linear-gradient(transparent, #15120d 80%);
+  --bar: #ca7312;
+  --stride: var(--fit);
+}
 [data-library-stage=footage] { --ground: radial-gradient(ellipse at 60% 24%, #1b92b2, #0c1417 65%); }
 .craft-statement { --ground: radial-gradient(ellipse 88% 49% at 80% 0, #ec9460, #9d411a 40%, transparent); }
 .install-arc { --ground: radial-gradient(ellipse 54% 92% at 55% 112%, transparent 86%, #2730aa 92%, #a1b5ff 94%, transparent); }
@@ -141,6 +149,15 @@
     repeating-linear-gradient(transparent 0 calc(var(--step) - 1px), #0c0d10 0 var(--step)), var(--ground);
   background-size: auto;
   @media (max-width: 800px) { --step: 6px; }
+}
+/* The fallback stripe repeats within a centred image exactly seven bars wide. */
+:is([data-library-stage=stories], [data-library-stage=styles]):not(:has(.matrix-surface)) {
+  --fit: calc(round(down, 100% + var(--step), 7 * var(--step)) / 7);
+  --repeat: calc((100% + var(--step)) / 7);
+  --ground: var(--wash), repeating-linear-gradient(90deg, var(--bar) 0 calc(var(--repeat) - var(--step)), transparent 0 var(--repeat));
+  background-size: auto, auto, auto, calc(7 * var(--stride) - var(--step)) 100%;
+  background-position: 0 0, 0 0, 0 0, round(nearest, 50%, var(--step)) 0;
+  background-repeat: no-repeat;
 }
 .matrix-surface { position: absolute; z-index: -1; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .chapter .matrix-surface::after {

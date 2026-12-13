@@ -5,6 +5,8 @@ export interface Cell {
   col: number;
   row: number;
   columns: number;
+  /** Visible width in cells. The last canvas sample can be partly clipped. */
+  span: number;
   rows: number;
   /** Position within the visible stage, then within the uncropped composition. */
   x: number;
@@ -30,7 +32,7 @@ export function surface(stage: HTMLElement, shade: (cell: Cell, phase: number, s
   layer.append(canvas);
   if (ctx) stage.append(layer);
   const colors = art?.colors ?? palette;
-  let sx = 1, sy = 1, left = 0, top = 0;
+  let span = 0, sx = 1, sy = 1, left = 0, top = 0;
   let frame: ImageData | undefined;
   let phase = 1;
   let strength = 1;
@@ -41,7 +43,7 @@ export function surface(stage: HTMLElement, shade: (cell: Cell, phase: number, s
     if (!frame || !ctx) return;
     const { width: columns, height: rows, data } = frame;
     const pixels = new Uint32Array(data.buffer);
-    const cell = { col: 0, row: 0, columns, rows, x: 0, y: 0, u: 0, v: 0 };
+    const cell = { col: 0, row: 0, columns, span, rows, x: 0, y: 0, u: 0, v: 0 };
     let i = 0;
     for (cell.row = 0; cell.row < rows; cell.row++) {
       cell.y = (cell.row + .5) / rows;
@@ -61,7 +63,8 @@ export function surface(stage: HTMLElement, shade: (cell: Cell, phase: number, s
   const measure = () => {
     if (!ctx || !layer.clientWidth) return;
     const pitch = cellPitch(opening?.clientHeight || innerHeight, phone.matches);
-    const w = Math.ceil(layer.clientWidth / pitch);
+    span = layer.clientWidth / pitch;
+    const w = Math.ceil(span);
     const h = Math.ceil(layer.clientHeight / pitch);
     layer.style.setProperty('--pitch', pitch + 'px');
     canvas.style.width = w * pitch + 'px';

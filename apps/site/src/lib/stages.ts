@@ -8,6 +8,7 @@ import { rowLag, rowLayout, stripWipe } from '../../../../src/primitives/transit
 import { clickAt, cursorClick } from '../../../../src/primitives/ui/cursor-click.ts';
 import { threshold } from './band';
 import { craft, install } from './closing';
+import { columnGroup } from './columns';
 import { motionStyles } from './content';
 import { loadFilm, mountFilm, type Mounted } from './film';
 import { films, type Rail, type Stagehand } from './films';
@@ -282,10 +283,10 @@ function moves(stage: HTMLElement): StageSequence {
   };
 }
 
-// The seven beats occupy different spans of the original 62 × 37 chart.
-const beats: [name: string, from: number, end: number, top: number][] = [
-  ['headline', 4, 11, 19], ['stat', 12, 19, 17], ['prompt', 20, 28, 14], ['result', 28, 37, 10],
-  ['context', 38, 42, 21], ['breadth', 43, 52, 15], ['end', 53, 58, 18],
+// Keep the timing and heights of the original 62 × 37 chart independent of bar width.
+const beats: [name: string, end: number, top: number][] = [
+  ['headline', 11, 19], ['stat', 19, 17], ['prompt', 28, 14], ['result', 37, 10],
+  ['context', 42, 21], ['breadth', 52, 15], ['end', 58, 18],
 ];
 
 function stories(stage: HTMLElement): StageSequence {
@@ -298,57 +299,62 @@ function stories(stage: HTMLElement): StageSequence {
   const PLAY = 1.94;
   const LENGTH = 4.92;
   const heights = beats.map(() => 1);
+  const chart = columnGroup(beats.length, 54 / 62);
   let current = -1;
   let line = 1;
   const bars = surface(stage, (cell, head, dim) => {
-    const x = cell.u * 62;
+    const grid = chart(cell.span);
+    const i = grid.index(cell.col);
+    if (i < 0) return 0;
     const y = cell.v * 37;
-    const i = beats.findIndex(([, from, end]) => x >= from && x < end);
     const dust = threshold(cell.col, cell.row) < .07 ? 1.01 : .29;
-    if (i < 0 || y >= 35) return dust / 7;
-    const top = beats[i][3];
+    if (y >= 35) return dust / 7;
+    const top = beats[i][2];
     const level = y < top ? dust : 6.12 - (y - top) / (35 - top) * 2.94;
-    const shown = y >= 33 ? clamp(line * 62 - x) : clamp(y + .5 - 33 + (33 - top) * heights[i]);
+    const shown = y >= 33 ? clamp((line - cell.u) * 62) : clamp(y + .5 - 33 + (33 - top) * heights[i]);
     const rest = level * mix(DIM, 1, shown);
     const lit = i === current ? rest + 1.2 : rest * .6;
-    const playhead = 5 * clamp(1.2 - Math.abs(x - head));
+    const playhead = i === current ? 5 * clamp(1.2 - Math.abs(cell.col - grid.marker(i, head))) : 0;
     return scatter(cell, y >= 33 ? rest : mix(rest, Math.max(lit, playhead), dim), .69);
   }, panel(violet));
-  bars.paint(58, 0); // Start on the resting chart even when reduced motion skips playback.
+  bars.paint(1, 0); // Start on the resting chart even when reduced motion skips playback.
   return {
     stage, scope: stage.closest<HTMLElement>('article')!, length: LENGTH,
     name: time => time < PLAY ? 'scene/bar-chart' : 'narrative/feature-announcement',
     seek(time) {
       const passing = time >= PLAY && time < LENGTH - .43;
       const head = mix(4, 58, progress(time, PLAY, LENGTH - PLAY - .43, even));
-      current = passing ? beats.findIndex(([, , end]) => head <= end) : -1;
+      current = passing ? beats.findIndex(([, end]) => head <= end) : -1;
       const label = current < 0 ? span : beats[current][0];
       if (beat.textContent !== label) beat.textContent = label;
       line = progress(time, 0, LINE, grow);
       beats.forEach((_, i) => { heights[i] = progress(time, LINE / 2 + i * STAGGER, GROW, grow); });
       const dim = progress(time, PLAY - .3, .3, even) * (1 - progress(time, LENGTH - .7, .27, even));
-      bars.paint(head, dim, time < PLAY);
+      const start = current > 0 ? beats[current - 1][1] : 4;
+      const within = current < 0 ? 1 : (head - start) / (beats[current][1] - start);
+      bars.paint(within, dim, time < PLAY);
     },
   };
 }
 
 function styles(stage: HTMLElement): StageSequence[] {
-  // Column height, shoulder width, density and peak ink. The last two columns shed
-  // a much longer, sparser trail than the short ones above the style picker.
-  const columns = [
+  // Height, shoulder width, density and peak ink across the full light field.
+  // Keep the longer trail on the right in the original crop, even on narrow screens.
+  const lights = [
     [.34, .27, .33, 3.17], [.4, .22, .76, 3.47], [.41, .19, .9, 4.35],
     [.412, .2, .94, 4.55], [.425, .35, .91, 4.78], [.47, .46, .75, 3.5], [.35, .52, .33, 3.1],
   ];
+  const group = columnGroup(7);
   const rhythm = surface(stage, (cell, phase, strength) => {
+    if (group(cell.span).index(cell.col) < 0) return 0;
     const { u, v } = cell;
-    const column = Math.min(6, Math.floor(7 * u));
-    if (Math.abs(7 * u - column - .5) > .441) return 0;
+    const zone = Math.min(lights.length - 1, Math.floor(lights.length * u));
     const behind = phase * 1.3 - v - .09 * Math.sin(u * 11) + .022;
     const wave = behind - Math.floor(behind / 1.3) * 1.3;
     const light = glow(wave / .30) + glow((wave - 1.3) / .134);
-    const [height, shoulder, density, peak] = columns[column];
+    const [height, shoulder, density, peak] = lights[zone];
     const fall = clamp(1 - (v - height) / shoulder);
-    const sparks = column >= 5 ? .31 * clamp((1 - v) * 5) : 0;
+    const sparks = zone >= 5 ? .31 * clamp((1 - v) * 5) : 0;
     const weight = density * mix(sparks, 1, fall * fall);
     const ink = mix(3.13, peak, clamp((height + .19 - v) * 3.3));
     // The light moves through fixed gaps. As the wave leaves the picker, only
