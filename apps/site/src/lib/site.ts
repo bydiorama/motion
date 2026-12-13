@@ -1,11 +1,14 @@
-import { media, number, sections } from './content';
-import { activeChapter, clamp, nearestSnap, readingProgress } from './position';
+import { media, number } from './content';
+import { filmstrip } from './filmstrip';
+import { arrive, reduced, reveals, swapText } from './motion';
+import { onNearing } from './nearing';
+import { clamp, nearestSnap, readingProgress } from './position';
+import type { Rail } from './films';
+import type { startStages, ThemePreview } from './stages';
+import { createThemeSweep } from './sweep';
+import { createTune } from './tune';
 
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const mobile = matchMedia('(max-width: 800px)');
-const canPin = matchMedia('(min-height: 740px)');
-const at = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
-const fraction = (value: number) => value * 100 + '%';
 
 function navigation() {
   const toggle = document.querySelector<HTMLButtonElement>('[data-menu]');
@@ -44,14 +47,35 @@ function navigation() {
   });
 }
 
-function rail() {
+/**
+ * Tab goes straight to the next control. Links still glide, but Chromium drops a glide towards focus
+ * when another scroller moves at the same moment, and the focused control would stay off the screen.
+ * WebKit drops its scroll too, when it holds the page still against something that rises into place.
+ */
+function tabbing() {
+  const { style } = document.documentElement;
+  const direct = (on: boolean) => {
+    style.scrollBehavior = on ? 'auto' : '';
+    style.setProperty('overflow-anchor', on ? 'none' : '');
+  };
+  document.addEventListener('keydown', ({ key }) => {
+    // The first of two keys, such as Shift and Tab, says nothing yet.
+    if (!['Alt', 'Shift', 'Control', 'Meta'].includes(key)) direct(key === 'Tab');
+  }, { capture: true });
+  document.addEventListener('pointerdown', () => direct(false), { capture: true, passive: true });
+}
+
+/** Where the rail's playhead rests on the first card. */
+const RAIL_REST = 0.106;
+
+function rail(): Rail | null {
   const root = document.querySelector<HTMLElement>('[data-rail]');
   const track = root?.querySelector<HTMLElement>('[data-rail-track]');
   const prev = root?.querySelector<HTMLButtonElement>('[data-rail-prev]');
   const next = root?.querySelector<HTMLButtonElement>('[data-rail-next]');
-  const counter = root?.querySelector<HTMLOutputElement>('[data-rail-count]');
+  const counter = root?.querySelector<HTMLElement>('[data-rail-number]');
   const controls = root?.querySelector<HTMLElement>('[data-rail-controls]');
-  if (!root || !track || !prev || !next || !counter || !controls) return;
+  if (!root || !track || !prev || !next || !counter || !controls) return null;
   const cards = [...track.querySelectorAll<HTMLElement>('[data-rail-card]')];
   let offsets: number[] = [];
   let active = -1;
@@ -60,26 +84,54 @@ function rail() {
   const refresh = () => {
     frame = 0;
     const span = offsets.at(-1) ?? 0;
-    root.style.setProperty('--reading', fraction(readingProgress(track.scrollLeft, 0, span)));
-    const current = nearestSnap(offsets, track.scrollLeft);
+    root.style.setProperty('--at', (RAIL_REST + (1 - RAIL_REST) * readingProgress(track.scrollLeft, 0, span)).toFixed(4));
+    const current = heading ?? nearestSnap(offsets, track.scrollLeft);
     if (current === active) return;
     active = current;
-    counter.value = number(active) + ' / ' + String(cards.length).padStart(2, '0');
+    cards.forEach((card, i) => card.setAttribute('aria-current', String(i === active)));
+    swapText(counter, number(active));
     prev.setAttribute('aria-disabled', String(active === 0));
     next.setAttribute('aria-disabled', String(active === cards.length - 1));
   };
   const measure = () => {
-    const first = cards[0].getBoundingClientRect().left;
-    offsets = cards.map(card => card.getBoundingClientRect().left - first);
+    const middle = track.getBoundingClientRect().left + track.clientWidth / 2;
+    offsets = cards.map(card => {
+      const { left, width } = card.getBoundingClientRect();
+      return clamp(left + width / 2 - middle + track.scrollLeft, 0, track.scrollWidth - track.clientWidth);
+    });
     refresh();
   };
-  const go = (index: number) => track.scrollTo({ left: offsets[clamp(index, 0, cards.length - 1)], behavior: 'instant' });
-  next.addEventListener('click', () => go(active + 1));
-  prev.addEventListener('click', () => go(active - 1));
-  track.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(refresh); }, { passive: true });
+  // While the rail is still travelling, a second press counts on from where it is heading.
+  let heading: number | null = null;
+  let resting: ReturnType<typeof setTimeout>;
+  let settled = 0;
+  let told: (card: number) => void = () => {};
+  const from = () => heading ?? active;
+  const interrupt = () => { heading = null; };
+  track.addEventListener('pointerdown', interrupt, { passive: true });
+  track.addEventListener('wheel', event => { if (event.deltaX) interrupt(); }, { passive: true });
+  const go = (index: number) => {
+    const to = clamp(index, 0, cards.length - 1);
+    if (Math.abs(track.scrollLeft - offsets[to]) < 1 && heading === null) return;
+    heading = to;
+    refresh();
+    track.scrollTo({ left: offsets[heading], behavior: reduced.matches ? 'instant' : 'smooth' });
+  };
+  next.addEventListener('click', () => go(from() + 1));
+  prev.addEventListener('click', () => go(from() - 1));
+  track.addEventListener('scroll', () => {
+    clearTimeout(resting);
+    resting = setTimeout(() => {
+      heading = null;
+      refresh();
+      if (settled === active) return;
+      settled = active;
+      told(active);
+    }, 120);
+    if (!frame) frame = requestAnimationFrame(refresh);
+  }, { passive: true });
   track.addEventListener('keydown', event => {
-    if (event.target !== track) return;
-    const destinations = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: cards.length - 1 };
+    const destinations = { ArrowLeft: from() - 1, ArrowRight: from() + 1, Home: 0, End: cards.length - 1 };
     const index = destinations[event.key as keyof typeof destinations];
     if (index !== undefined) {
       event.preventDefault();
@@ -89,133 +141,48 @@ function rail() {
   controls.hidden = false;
   new ResizeObserver(measure).observe(track);
   measure();
+  return {
+    root, cards, current: () => active,
+    follow(index) {
+      // Playback drives the rail. Its own scroll events must not cue another film.
+      settled = index;
+      if (heading !== index) go(index);
+    },
+    onSettle: callback => { told = callback; },
+  };
 }
 
-function filmstrip() {
-  const intro = document.querySelector<HTMLElement>('[data-intro]');
-  const stage = document.querySelector<HTMLElement>('[data-intro-stage]');
-  const opening = document.querySelector<HTMLElement>('[data-intro-open]');
-  const ending = document.querySelector<HTMLElement>('[data-intro-end]');
-  const openTitle = document.querySelector<HTMLElement>('[data-open-title]');
-  const endTitle = document.querySelector<HTMLElement>('[data-end-title]');
-  const dock = document.querySelector<HTMLElement>('[data-dock]');
-  const readout = dock?.querySelector<HTMLElement>('[data-dock-readout]');
-  if (!intro || !stage || !opening || !ending || !openTitle || !endTitle || !dock || !readout) return;
-  const chapterNodes = sections.map(([id]) => document.getElementById(id)!);
-  const dockLinks = [...dock.querySelectorAll<HTMLAnchorElement>('[data-dock-link]')];
-  const libraryRows = [...document.querySelectorAll<HTMLElement>('[data-library-row]')];
-  const libraryLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-library-link]')];
-  let pinned = false;
-  let handoff = false;
-  let frame = 0;
-  let start = 0;
-  let end = 0;
-  let normalEnd = 0;
-  let starts: number[] = [];
-  let libraryStarts: number[] = [];
-
-  const applyPanelState = (after: boolean) => {
-    // Deactivate the outgoing panel before a viewer can tab into a covered control.
-    const focused = document.activeElement;
-    const losingFocus = (after ? opening : ending).contains(focused);
-    opening.inert = after;
-    ending.inert = !after;
-    intro.dataset.handoff = after ? 'end' : 'open';
-    if (losingFocus) (after ? endTitle : openTitle).focus({ preventScroll: true });
-  };
-  const refresh = () => {
-    frame = 0;
-    const progress = readingProgress(scrollY, start, end);
-    const after = pinned ? progress >= 0.64 : scrollY >= normalEnd - 80;
-    if (pinned && handoff !== after) applyPanelState(after);
-    handoff = after;
-    intro.style.setProperty('--reading', fraction(0.09 + progress * 0.9));
-
-    if (dock.hidden !== !after) {
-      if (!after && dock.contains(document.activeElement)) openTitle.focus({ preventScroll: true });
-      dock.hidden = !after;
-    }
-    const position = scrollY + 2;
-    const index = activeChapter(starts, position);
-    readout.textContent = number(index) + ' ' + sections[index][1].toLowerCase();
-    dockLinks.forEach((link, i) => {
-      if (i === index) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    });
-    const chapterProgress = index === 0 ? 0.08 : readingProgress(position, starts[index], starts[index + 1] ?? document.documentElement.scrollHeight);
-    dock.style.setProperty('--reading', fraction((index + chapterProgress) / sections.length));
-    const libraryIndex = activeChapter(libraryStarts, position + 40);
-    libraryLinks.forEach((link, i) => {
-      if (i === libraryIndex) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    });
-  };
-  const measure = () => {
-    pinned = !reduced.matches && canPin.matches;
-    intro.dataset.pinned = String(pinned);
-    if (!pinned) {
-      opening.inert = false;
-      ending.inert = false;
-      delete intro.dataset.handoff;
-    } else {
-      start = at(intro);
-      end = start + intro.offsetHeight - stage.offsetHeight;
-      handoff = readingProgress(scrollY, start, end) >= 0.64;
-      applyPanelState(handoff);
-    }
-    normalEnd = at(ending);
-    starts = chapterNodes.map(node => at(node));
-    libraryStarts = libraryRows.map(row => at(row));
-    refresh();
-  };
-  const showEnd = () => {
-    window.scrollTo({ top: pinned ? start + (end - start) * 0.84 : normalEnd, behavior: 'instant' });
-    refresh();
-    endTitle.focus({ preventScroll: true });
-  };
-  const replay = () => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    refresh();
-    openTitle.focus({ preventScroll: true });
-  };
-  document.querySelector('[data-intro-end-link]')?.addEventListener('click', event => {
-    event.preventDefault();
-    showEnd();
-  });
-  document.querySelector('[data-replay]')?.addEventListener('click', event => {
-    event.preventDefault();
-    replay();
-  });
-
-  // Use native fragment navigation elsewhere, including back/forward and deep links.
-  if (location.hash === '#intro-end') {
-    window.addEventListener('load', showEnd, { once: true });
-    if (document.readyState === 'complete') showEnd();
-  }
-  window.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(refresh); }, { passive: true });
-  reduced.addEventListener('change', measure);
-  canPin.addEventListener('change', measure);
-  window.addEventListener('resize', measure, { passive: true });
-  new ResizeObserver(measure).observe(document.querySelector('main')!);
-  document.fonts.ready.then(measure);
-  measure();
-  document.documentElement.dataset.filmstrip = 'ready';
-}
-
-function themePreview() {
-  const root = document.querySelector('[data-theme-preview]');
+/** The preview rests on its still. A theme chosen sweeps in from whatever is on show. */
+function themePreview(): ThemePreview | null {
+  const root = document.querySelector<HTMLElement>('[data-theme-preview]');
   const image = root?.querySelector<HTMLImageElement>('[data-theme-image]');
-  const setting = root?.querySelector('[data-theme-setting]');
-  const caption = root?.querySelector('[data-theme-caption]');
-  if (!root || !image || !setting || !caption) return;
-  for (const input of root.querySelectorAll<HTMLInputElement>('input[type=radio]')) {
+  const from = root?.querySelector('[data-theme-from]');
+  const to = root?.querySelector('[data-theme-to]');
+  if (!root || !image || !from || !to) return null;
+  const inputs = [...root.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+  const settings = [...root.querySelectorAll<HTMLElement>('[data-theme-setting]')];
+  const sweep = createThemeSweep(image, image.dataset.themeStart!);
+  let chosen = inputs.findIndex(input => input.checked);
+
+  inputs.forEach((input, index) => {
     input.disabled = false;
     input.addEventListener('change', () => {
-      image.src = media(input.value);
-      setting.textContent = '"theme": ' + input.dataset.setting;
-      caption.textContent = input.dataset.caption ?? '';
+      swapText(from, inputs[chosen].dataset.caption!);
+      swapText(to, input.dataset.caption!);
+      settings[chosen].hidden = true;
+      settings[index].hidden = false;
+      arrive(settings[index]);
+      chosen = index;
+      sweep.sweep(media(input.value));
     });
-  }
+  });
+  return { root, image, sweep, start: image.dataset.themeStart!, end: media(inputs[chosen].value) };
+}
+
+/** The sequences, and the library code they share, load once Films is half a screen away. */
+function stages(parts: Parameters<typeof startStages>[0]) {
+  const films = document.getElementById('films');
+  if (films) onNearing(films, () => { import('./stages').then(({ startStages }) => startStages(parts)); });
 }
 
 function copyActions() {
@@ -230,19 +197,44 @@ function copyActions() {
       clearTimeout(timer);
       try {
         await navigator.clipboard.writeText(button.dataset.copy ?? '');
-        feedback.textContent = 'Copied';
+        swapText(feedback, 'Copied');
+        button.dataset.copied = '';
         if (status) status.textContent = 'Copied to clipboard.';
       } catch {
-        feedback.textContent = feedback === button ? 'Copy failed' : 'Retry';
+        swapText(feedback, 'Retry');
+        delete button.dataset.copied;
         if (status) status.textContent = 'Could not copy to clipboard. Check browser permissions and try again.';
       }
-      timer = setTimeout(() => { feedback.textContent = label; if (status) status.textContent = ''; }, 2000);
+      timer = setTimeout(() => {
+        swapText(feedback, label ?? '');
+        delete button.dataset.copied;
+        if (status) status.textContent = '';
+      }, 2000);
     });
   }
 }
 
-navigation();
-rail();
-filmstrip();
-themePreview();
-copyActions();
+function start() {
+  navigation();
+  tabbing();
+  filmstrip();
+  stages({ rail: rail(), theme: themePreview(), tune: createTune() });
+  copyActions();
+  reveals();
+}
+
+// WebKit can execute the module before it applies the page stylesheet. Measuring
+// then would briefly choose the static layout and land fragments on the wrong screen.
+const pending = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].filter(link => !link.sheet);
+if (!pending.length || document.readyState === 'complete') start();
+else {
+  const ready = new AbortController();
+  const run = () => {
+    ready.abort();
+    start();
+  };
+  for (const link of pending) link.addEventListener('load', () => {
+    if (pending.every(item => item.sheet)) run();
+  }, { signal: ready.signal });
+  window.addEventListener('load', run, { signal: ready.signal });
+}

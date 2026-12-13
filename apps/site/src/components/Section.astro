@@ -5,11 +5,11 @@ const { id } = Astro.props;
 const index = sections.findIndex(([key]) => key === id);
 const label = sections[index][1];
 ---
+<div class="chapter-space" aria-hidden="true"></div>
 <section id={id} class:list={['chapter', 'chapter--' + id]} aria-labelledby={id + '-title'}>
   <div class="chapter-band" aria-hidden="true">
-    <div class="frame chapter-band__inner">
-      <span>[ <b>{number(index)}</b> / 09 ]</span><span>{label}</span>
-    </div>
+    <!-- The spaces are part of the label: it sets on the mono grid. -->
+    <p class="frame chapter-band__inner">{'[ '}<b>{number(index)}</b><i>{' / 09'}</i>{' ]   '}<span>{label}</span></p>
   </div>
   <div class:list={['frame', 'chapter__body', id + '-body']}><slot /></div>
 </section>

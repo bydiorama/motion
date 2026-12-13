@@ -4,8 +4,8 @@
   "title": "Craft reel: every move the runtime draws",
   "size": [1920, 1080],
   "fps": 60,
-  "poster": 3,
-  "theme": { "scheme": "light", "accent": "#2440F0" },
+  "poster": 10.86,
+  "theme": { "ui": "zero", "scheme": "dark", "accent": "#B4C5FF", "vars": { "--ui-weight-bold": "300", "--ui-weight-semibold": "400", "--m-bg-base": "light-dark(#FFFFFF, #101218)", "--m-bg-sunken": "light-dark(#EEF0F8, #0C0D10)", "--m-bg-surface": "light-dark(#F8F9FD, #1B1F29)" } },
   "scenes": [
     {
       "id": "open",
@@ -13,12 +13,12 @@
       "background": "base",
       "layers": [
         { "id": "field", "use": "texture/gradient-drift", "params": { "strength": 0.35, "period": 12 } },
-        { "id": "eyebrow", "use": "el/text", "props": { "text": "Motion library 0.5" }, "style": { "size": "caption", "color": "muted", "font": "mono" }, "enter": "mask-up" },
-        { "id": "title", "use": "type/mask-reveal", "at": 0.15, "props": { "text": "Motion that\nfeels designed,\nnot generated.", "accent": ["designed"] }, "params": { "tilt": 3 }, "style": { "size": "hero" } }
+        { "id": "eyebrow", "use": "el/text", "props": { "text": "Motion library 0.5" }, "style": { "size": "caption", "color": "muted", "font": "mono" }, "enter": "mask-up", "place": { "x": 8, "y": 12, "anchor": "left" } },
+        { "id": "title", "use": "type/mask-reveal", "at": 0.15, "props": { "text": "Motion that\nfeels designed,\nnot generated.", "accent": ["designed"] }, "params": { "tilt": 3 }, "style": { "size": "hero", "align": "left", "weight": 300, "css": { "line-height": "1.02" } }, "place": { "x": 8, "y": 57, "anchor": "left" } }
       ],
       "hold": 1.2,
       "tracks": { "scale": [[0, 1.03], [4, 1, "linear"]] },
-      "out": { "use": "transition/push", "params": { "direction": "left" } }
+      "out": { "use": "transition/push", "duration": 0.5, "params": { "direction": "left" } }
     },
     {
       "id": "letters",
@@ -26,10 +26,10 @@
       "background": "inverse",
       "layers": [
         { "id": "word", "use": "type/char-cascade", "props": { "text": "Kinetic" }, "params": { "from": "center", "rotate": -12, "scale": 0.6 }, "style": { "size": "hero", "css": { "font-size": "calc(var(--m-u) * 16)" } } },
-        { "id": "sub", "use": "type/tracking-in", "at": "word.end - 0.3", "props": { "text": "TYPE IN MOTION" }, "style": { "size": "title", "font": "mono", "color": "muted" } }
+        { "id": "sub", "use": "type/tracking-in", "at": "word.end - 0.3", "props": { "text": "TYPE IN MOTION" }, "style": { "size": "body", "font": "mono", "color": "inverse", "css": { "letter-spacing": "0.18em" } } }
       ],
       "hold": 0.8,
-      "out": { "use": "transition/iris", "params": { "x": 50, "y": 46 } }
+      "out": { "use": "transition/iris", "duration": 0.5, "params": { "x": 50, "y": 46 } }
     },
     {
       "id": "roller",
@@ -39,17 +39,18 @@
         { "id": "mark", "use": "type/scribble-highlight", "at": "line.end + 0.2", "props": { "text": "Every frame drawn from time alone.", "mark": ["time", "alone"] }, "params": { "kind": "underline" }, "style": { "size": "title", "color": "secondary" } }
       ],
       "hold": 1,
-      "out": { "use": "transition/cover-reveal", "params": { "direction": "up", "panels": 2 } }
+      "out": { "use": "transition/cover-reveal", "duration": 0.5, "params": { "direction": "up", "panels": 2 } }
     },
     {
       "id": "blocks",
       "intent": "Lines uncovered by retracting blocks.",
       "background": "sunken",
       "layers": [
-        { "id": "lines", "use": "type/block-reveal", "props": { "text": "Brand.\nProduct.\nMotion.", "accent": ["motion"] }, "style": { "size": "hero" } }
+        { "id": "matrix", "use": "el/box", "props": { "fill": "repeating-linear-gradient(90deg, transparent 0 12px, var(--m-bg-sunken) 12px 16px), repeating-linear-gradient(transparent 0 12px, var(--m-bg-sunken) 12px 16px), radial-gradient(ellipse at 43% 57%, transparent 25%, var(--m-accent) 37%, transparent 50%), radial-gradient(ellipse at 54% 43%, transparent 20%, var(--m-accent) 32%, transparent 49%)" }, "params": { "width": 768, "height": 896, "radius": 0 }, "place": { "x": 75, "y": 50, "anchor": "center" }, "enter": { "move": "wipe-up", "duration": 1.1 } },
+        { "id": "lines", "use": "type/block-reveal", "props": { "text": "Brand.\nProduct.\nMotion.", "accent": ["motion"] }, "style": { "size": "hero", "weight": 300, "css": { "line-height": "1.06" } }, "place": { "x": 31, "y": 50, "anchor": "center" } }
       ],
       "hold": 0.8,
-      "out": { "use": "transition/slant-wipe" }
+      "out": { "use": "transition/slant-wipe", "duration": 0.5 }
     },
     {
       "id": "numbers",
@@ -60,7 +61,7 @@
         { "id": "bars", "use": "scene/bar-chart", "at": 0.3, "props": { "values": [32, 48, 41, 76, 58], "labels": ["Q1", "Q2", "Q3", "Q4", "Q5"], "highlight": "Q4", "suffix": "%" }, "params": { "height": 40, "width": 56 }, "style": { "size": "title" } }
       ],
       "hold": 1,
-      "out": { "use": "transition/stack-over" }
+      "out": { "use": "transition/stack-over", "duration": 0.5 }
     },
     {
       "id": "line",
@@ -69,41 +70,41 @@
         { "id": "chart", "use": "scene/line-chart", "props": { "values": [12, 18, 15, 24, 22, 31, 29, 42], "labels": ["Jan", "Aug"], "suffix": "k" }, "style": { "size": "title" } }
       ],
       "hold": 0.8,
-      "out": { "use": "transition/curtain" }
+      "out": { "use": "transition/curtain", "duration": 0.5 }
     },
     {
       "id": "shapes",
       "intent": "Shapes turning into each other, over a breathing grid.",
       "background": "base",
       "layers": [
-        { "id": "grid", "use": "fx/grid-ripple", "params": { "opacity": 0.25 }, "style": { "color": "muted" } },
+        { "id": "grid", "use": "fx/grid-ripple", "params": { "opacity": 0.14, "cols": 44 }, "style": { "color": "muted" } },
         { "id": "shape", "use": "fx/shape-morph", "props": { "shapes": ["circle", "squircle", "star", "blob"] } }
       ],
       "hold": 0.6,
-      "out": { "use": "transition/dive-in" }
+      "out": { "use": "transition/dive-in", "duration": 0.5 }
     },
     {
       "id": "ui",
       "intent": "A cursor travels to a button and clicks.",
       "background": "sunken",
       "layers": [
-        { "id": "button", "use": "el/box", "props": { "fill": "accent" }, "params": { "width": 420, "height": 120, "radius": 60 }, "place": { "x": 50, "y": 50 }, "enter": "pop" },
+        { "id": "button", "use": "el/box", "props": { "fill": "accent" }, "params": { "width": 420, "height": 120, "radius": 20 }, "place": { "x": 50, "y": 50 }, "enter": "pop" },
         { "id": "label", "use": "el/text", "at": 0.15, "props": { "text": "Publish" }, "place": { "x": 50, "y": 50 }, "style": { "size": "title", "color": "on-accent" }, "enter": "focus" },
         { "id": "cursor", "use": "ui/cursor-click", "at": 0.4, "props": { "label": "Ana" }, "params": { "to_x": 52, "to_y": 53 } },
         { "id": "shine", "use": "type/shimmer", "at": 1.6, "props": { "text": "Shipped to everyone" }, "place": { "x": 50, "y": 70 }, "style": { "size": "title" }, "enter": "rise" }
       ],
       "hold": 1.2,
-      "out": { "use": "transition/blur-dissolve" }
+      "out": { "use": "transition/blur-dissolve", "duration": 0.5 }
     },
     {
       "id": "echo",
       "intent": "A headline with outlined copies trailing it.",
       "background": "accent",
       "layers": [
-        { "id": "head", "use": "type/echo", "props": { "text": "Again" }, "params": { "settle": 0.18 }, "style": { "size": "hero", "css": { "font-size": "calc(var(--m-u) * 15)" } } }
+        { "id": "head", "use": "type/echo", "props": { "text": "Again" }, "params": { "settle": 0.18 }, "style": { "size": "hero", "css": { "font-size": "calc(var(--m-u) * 15)" }, "color": "on-accent", "weight": 300 } }
       ],
       "hold": 0.8,
-      "out": { "use": "transition/cover-reveal", "params": { "direction": "left", "panels": 1 } }
+      "out": { "use": "transition/cover-reveal", "duration": 0.5, "params": { "direction": "left", "panels": 1 } }
     },
     {
       "id": "end",

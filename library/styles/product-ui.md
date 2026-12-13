@@ -41,4 +41,4 @@ since: 0.5.0
 
 ## Character
 
-The interface is the hero, enlarged until its text is readable. The camera follows the cursor; nothing moves that the person using the app would not see move.
+Enlarge the interface until its labels read clearly. Frame it with a fine keyline on a pale surface. Follow the cursor, let the selected control take the accent, then stop the camera while the result appears.

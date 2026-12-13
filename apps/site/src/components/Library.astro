@@ -1,31 +1,68 @@
 ---
 import Section from './Section.astro';
 import SectionHeading from './SectionHeading.astro';
-import { links } from '../lib/content';
+import { links, motionStyles } from '../lib/content';
 const examples = [
   { id: 'moves', nav: 'Named moves', lead: '50+ named moves', tail: 'with tunable settings', body: 'Type, transitions, effects and interface moments come with defaults and adjustable parameters.', cta: 'Browse the moves', href: links.moves },
   { id: 'stories', nav: 'Stories', lead: 'Story templates', tail: 'with timed beats', body: 'A feature announcement has seven beats, from headline to end card. The template gives each beat a share of the film’s duration.', cta: 'Browse story templates', href: links.stories },
   { id: 'styles', nav: 'Styles', lead: 'Motion styles', tail: 'that set the pace', body: 'Styles define the pace, density and choice of moves. A clean explainer leaves more room for each idea than a dark showcase.', cta: 'Compare styles', href: links.styles },
-  { id: 'footage', nav: 'Product footage', lead: 'Product footage', tail: 'from a live page', body: 'motion capture takes a still of each section of a page, and motion record films a live page frame by frame. Rigs then set it in a browser window, a layer stack or on a plane the camera moves over.', cta: 'Capture and recording', href: links.capture },
+  { id: 'footage', nav: 'Product footage', lead: 'Product footage', tail: 'from a live page', body: '`motion capture` takes a still of each section of a page, and `motion record` films a live page frame by frame. Rigs then set it in a browser window, a layer stack or on a plane the camera moves over.', cta: 'Capture and recording', href: links.capture },
 ];
+/** The cards of the two examples that describe one library entry: name, summary, then its values. */
+const specimens: Record<string, { name: string; summary: string; values: [string, string, string?][] }> = {
+  moves: {
+    name: 'transition/slant-wipe',
+    summary: 'A slanted edge cuts across the frame, uncovering the next scene; the old one drifts back.',
+    values: [['duration', '0.6 s', '0.4–0.9'], ['slant', '20%', '0–40'], ['drift', '8%', '0–15'], ['direction', 'left', 'left, right']],
+  },
+  stories: {
+    name: 'narrative/feature-announcement',
+    summary: 'For one new capability.',
+    values: [['length', '18–25 s'], ['beats', '7', 'headline … end'], ['fits', 'clean-explainer']],
+  },
+};
+const chosen = 'dark-showcase';
+/** Splits `code` out of a sentence. */
+const parts = (text: string) => text.split('`').map((part, i) => ({ part, code: i % 2 === 1 }));
 ---
 <Section id="library">
   <SectionHeading id="library" lead="Reusable parts" tail="for every scene" description="The catalogue lists what a film can use. Moves animate layers, stories set the structure, styles set the pace, and rigs frame product footage." />
   <div class="library-layout">
     <nav class="library-nav" aria-label="Library examples">
-      {examples.map(({ id, nav }, index) => <a data-library-link={id} href={'#library-' + id} aria-current={index === 0 ? 'location' : undefined}><i aria-hidden="true"></i>{nav}<span aria-hidden="true">→</span></a>)}
+      <div class="library-nav__list" data-library-nav>
+        {examples.map(({ id, nav }, index) => <a data-library-link={id} href={'#library-' + id} aria-current={index === 0 ? 'location' : undefined}><i aria-hidden="true"></i>{nav}<span aria-hidden="true">→</span></a>)}
+      </div>
     </nav>
     <div class="library-rows">
       {examples.map(({ id, lead, tail, body, cta, href }) => (
         <article class:list={['library-example', 'library-example--' + id]} id={'library-' + id} data-library-row={id}>
-          <div class="library-example__copy"><h3>{lead}<br /><span class="quiet">{tail}</span></h3><p>{body}</p><a class="underlink" href={href}>{cta}</a></div>
-          <div class="library-example__ground">
-            {id === 'moves' && <div class="specimen"><code>transition/slant-wipe</code><p>A slanted edge cuts across the frame, uncovering the next scene; the old one drifts back.</p>
-              <dl><div><dt>duration</dt><dd><b>0.6 s</b><span>0.4–0.9</span></dd></div><div><dt>slant</dt><dd><b>20%</b><span>0–40</span></dd></div><div><dt>drift</dt><dd><b>8%</b><span>0–15</span></dd></div><div><dt>direction</dt><dd><b>left</b><span>left, right</span></dd></div></dl></div>}
-            {id === 'stories' && <div class="specimen"><code>narrative/feature-announcement</code><p>For one new capability.</p>
-              <dl><div><dt>length</dt><dd><b>18–25 s</b></dd></div><div><dt>beats</dt><dd><b>7</b><span>headline … end</span></dd></div><div><dt>fits</dt><dd><b>clean-explainer</b></dd></div></dl></div>}
-            {id === 'styles' && <div class="specimen"><dl><div><dt>› editorial-type</dt><dd>30–45 s</dd></div><div><dt>› dark-showcase</dt><dd>35–50 s</dd></div><div><dt>Cinematic, dense, confident.</dt></div><div><dt>› kinetic-poster</dt><dd>6–10 s</dd></div></dl></div>}
-            {id === 'footage' && <div class="specimen"><p class="specimen__bar"><span>~/launch</span><span>30 fps</span></p><code>$ motion record http://localhost:5173<br />&nbsp; --duration 4 --fps 30 --out footage.mp4</code><p class="mono">✓ 120 frames, frame-exact<br />→ footage.mp4 on rig/footage-plane</p></div>}
+          <div class="library-example__copy">
+            <h3>{lead}<br /><span class="quiet">{tail}</span></h3>
+            <p>{parts(body).map(({ part, code }) => code ? <code>{part}</code> : part)}</p>
+            <a class="underlink" href={href}>{cta}</a>
+          </div>
+          <div class="library-example__ground" data-library-stage={id}>
+            {specimens[id] && <div class="specimen">
+              <div class="specimen__head"><code>{specimens[id].name}</code><p>{specimens[id].summary}</p></div>
+              <dl>{specimens[id].values.map(([name, value, range]) => <div><dt>{name}</dt><dd><span class="value-chip">{value}</span>{range && <span>{range}</span>}</dd></div>)}</dl>
+            </div>}
+            {id === 'styles' && <fieldset class="style-list" data-style-list>
+              <legend class="sr-only">Motion style</legend>
+              {motionStyles.map(({ name, length, note }) => (
+                <label class="style-list__row">
+                  <input type="radio" name="motion-style" value={name} checked={name === chosen} disabled />
+                  <code>{name}</code><span>{length}</span><span class="style-list__note"><span>{note}</span></span>
+                </label>
+              ))}
+            </fieldset>}
+            {id === 'footage' && <div class="specimen specimen--record">
+              <p class="specimen__bar"><span>~/launch</span><span>30 fps</span></p>
+              <div class="specimen__record">
+                <p><i>$</i><code data-record-command>motion record http://localhost:5173 <br />--duration 4 --fps 30 --out footage.mp4</code></p>
+                <p data-record-result><i class="specimen__done">✓</i><span><span data-record-frames>120</span> frames, frame-exact</span></p>
+                <p data-record-result><i>→</i>footage.mp4 on rig/footage-plane</p>
+              </div>
+            </div>}
           </div>
         </article>
       ))}

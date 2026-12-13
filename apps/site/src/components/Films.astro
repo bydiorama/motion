@@ -9,32 +9,35 @@ import { studioFilms, starterFilms, media, links } from '../lib/content';
   <SectionHeading id="films" lead="Studio films" tail="and starter files" description="Six starter films come with the Claude Code plugin, each with editable source." />
   <div data-rail class="rail">
     <ul class="rail__track" id="films-track" aria-label="Studio films and starter files" tabindex="0" data-rail-track>
-      {studioFilms.map(({ title, label, still, alt, width, height, ratio }) => (
+      {studioFilms.map(({ title, label, still, clip, alt, width, height, ratio }) => (
         <li class="rail__item" data-rail-card style={`--film-ratio: ${width / height}`}>
           <figure>
-            <img class="rail__poster" src={media(still)} alt={alt} loading="lazy" decoding="async" width={width} height={height} />
+            <div class="rail__frame" data-clip={media(clip)} data-title={title}>
+              <img src={media(still)} alt={alt} loading="lazy" decoding="async" width={width} height={height} />
+              <button type="button" class="circle rail__play" aria-label={'Play ' + title} data-play hidden><Icon name="Play" /><Icon name="Pause" /></button>
+            </div>
             <figcaption><h3>{title}</h3><p>{label}, {ratio}</p></figcaption>
           </figure>
         </li>
       ))}
       <li class="rail__item" data-rail-card>
-        <div class="starter">
-          <div class="starter__bar"><span>films/</span><span>6 starter films</span></div>
+        <div class="rail__frame starter" data-starter>
+          <div class="starter__bar"><span>films/</span><b>6 starter films</b></div>
           <ul class="starter__files">
             {starterFilms.map(([slug, label, ratio, still]) => (
-              <li><a href={links.films.replace('/tree/', '/blob/') + '/' + slug + '.film.json'}>
-                <img alt="" src={media('starter-' + still + '.png')} loading="lazy" width="72" height="45" decoding="async" />
-                <span><code>{slug}</code><span>{label}</span></span><code>{ratio}</code>
+              <li><a href={links.films.replace('/tree/', '/blob/') + '/' + slug + '.film.json'} data-starter-film={slug}>
+                <span class="starter__thumb"><img alt="" src={media('starter-' + still + '.png')} loading="lazy" width="72" height="45" decoding="async" /></span>
+                <span class="starter__name"><code>{slug}</code><span>{label}</span></span><code>{ratio}</code>
               </a></li>
             ))}
           </ul>
-          <div class="starter__footer"><a href={links.films} class="pill pill--neutral pill--small">Browse files</a></div>
+          <div class="starter__footer"><a href={links.films} class="pill pill--window">Browse files</a></div>
         </div>
         <div class="rail__caption"><h3>Starter films</h3><p>Included with the Claude Code plugin</p></div>
       </li>
     </ul>
     <div class="rail__controls" data-rail-controls hidden>
-      <div class="rail__status"><Ruler kind="rail" /><output data-rail-count aria-label="Film in view" aria-live="polite">01 / 04</output></div>
+      <div class="rail__status"><Ruler kind="rail" /><output data-rail-count aria-label="Film in view" aria-live="polite"><b data-rail-number>01</b> / 04</output></div>
       <div class="rail__buttons">
         <button type="button" data-rail-prev class="circle" aria-controls="films-track" aria-label="Previous film" aria-disabled="true"><Icon name="ChevronLeft" /></button>
         <button type="button" data-rail-next class="circle" aria-controls="films-track" aria-label="Next film" aria-disabled="false"><Icon name="ChevronRight" /></button>

@@ -1,58 +1,89 @@
 ---
-import Ruler from './Ruler.astro';
+import Icon from './Icon.astro';
 import Section from './Section.astro';
 import SectionHeading from './SectionHeading.astro';
-const exampleSource = String.raw`{
-  "id": "blocks",
-  "intent": "Lines uncovered by retracting blocks.",
-  "background": "sunken",
-  "layers": [
-    {
-      "id": "lines",
-      "use": "type/block-reveal",
-      "props": {
-        "text": "Brand.\nProduct.\nMotion.",
-        "accent": ["motion"]
-      }
-    }
-  ],`;
+import TuneSlider from './TuneSlider.astro';
+import { counted } from '../lib/tune';
+import reel from '../../../../films/craft-reel.film.json';
+
+/** One line of the film file: as it stands, what the last cut had there, and the width it is for. */
+interface Line { text: string; was?: string; only?: 'wide' | 'phone'; tuned?: boolean }
+const lines: Line[] = [
+  { text: '{' },
+  { text: '  "id": "blocks",' },
+  { text: '  "intent": "Lines uncovered by retracting blocks.",', was: '  "intent": "Three words, one after another.",' },
+  { text: '  "background": "sunken",', was: '  "background": "base",' },
+  { text: '  "layers": [ … ],', only: 'phone' },
+  { text: '  "layers": [', only: 'wide' },
+  { text: '    …, {', only: 'wide' },
+  { text: '      "id": "lines",', only: 'wide' },
+  { text: '      "use": "type/block-reveal",', was: '      "use": "type/mask-reveal",', only: 'wide' },
+  { text: '      "props": { "text": "Brand.\\nProduct.\\nMotion.",', was: '      "props": { "text": "Brand, product, motion.",', only: 'wide' },
+  { text: '                 "accent": ["motion"] }', was: '                 "accent": ["brand"] }', only: 'wide' },
+  { text: '    }', only: 'wide' },
+  { text: '  ],', only: 'wide' },
+  { text: '  "hold": 0.8,', tuned: true },
+  { text: '  "out": { "use": "transition/slant-wipe", … }', was: '  "out": { "use": "transition/push" }' },
+  { text: '}' },
+];
+/** Keys and punctuation stay quiet; values are bright. */
+const tokens = (text: string) => text.split(/("[^"]*":?|\b\d[\d.]*)/).map((part, i) => ({ part, value: i % 2 === 1 && !part.endsWith(':') }));
+
 const note = 'Hold the three lines a beat longer before the slant wipe.';
+const holds = ['blocks', 'open', 'ui'].map(scene => {
+  const from = Number(reel.scenes.find(({ id }) => id === scene)!.hold);
+  return { scene, from, value: scene === 'blocks' ? 1.2 : from };
+});
+const { accent, scheme: initialScheme } = reel.theme;
 const tuneExample = {
-  set: { 'scenes.blocks.hold': 1.2, 'scenes.open.hold': 0.6, 'scenes.ui.hold': 1 },
-  notes: [{ id: 'hold-lines', t: 3.5, scene: 'blocks', layer: 'lines', text: note, status: 'open' }],
+  set: { 'scenes.blocks.hold': 1.2 },
+  notes: [{ id: 'hold-lines', t: 10.86, scene: 'blocks', layer: 'lines', text: note, status: 'open' }],
 };
 ---
 <Section id="direction">
   <SectionHeading id="direction" lead="Edits survive" tail="a new cut" description="The film file holds the scenes. A separate tune file holds timing changes and pinned notes. The studio flags overrides whose scene or layer no longer exists." />
   <div class="direction-well" aria-label="Example film excerpt and tune file">
-    <div class="direction-files">
-      <figure class="terminal direction-file">
-        <figcaption class="terminal__bar"><span>films/hero.film.json</span><span>● written by the agent</span></figcaption>
-        <div class="direction-file__code">
-          <pre><code>{exampleSource}</code></pre>
-          <div class="direction-file__tuned"><code>&nbsp; "hold": 0.8,</code><span>tuned to 1.20 s</span></div>
-          <pre><code>{'  "out": { "use": "transition/slant-wipe" }\n}'}</code></pre>
-        </div>
-        <div class="terminal__bar terminal__foot">scene 2 of 6, rewritten on each new cut</div>
+    <div class="direction-files" data-tune data-scheme={initialScheme} data-accent={accent}>
+      <figure class="terminal direction-file" data-film-file>
+        <figcaption class="terminal__bar"><span>films/craft-reel.film.json</span><span class="owner owner--agent"><span class="owner__verb">written </span>by the agent</span></figcaption>
+        <pre class="direction-code"><code data-code>{lines.map(({ text, was, only, tuned }) => (
+          <span class:list={['code-row', only && 'code-row--' + only, tuned && 'code-row--tuned']} data-tuned={tuned && 'blocks'}><span class="code-row__now">{tokens(text).map(({ part, value }) => value ? <b>{part}</b> : part)}</span><span class="code-row__was" aria-hidden="true" hidden>{tokens(was ?? text).map(({ part, value }) => value ? <b>{part}</b> : part)}</span>{tuned && <span class="code-row__tuned" data-tuned-text>tuned to 1.20 s</span>}</span>
+        ))}</code></pre>
+        <p class="terminal__bar terminal__foot"><span>scene 4 of 10, rewritten <span class="foot-long">on </span>each <span class="foot-long">new </span>cut</span></p>
       </figure>
-      <figure class="terminal direction-file">
-        <figcaption class="terminal__bar"><span>films/hero.tune.json</span><span><b>●</b> owned by you</span></figcaption>
+      <figure class="terminal direction-file" id="direction-tune" tabindex="-1">
+        <figcaption class="terminal__bar"><span>films/craft-reel.tune.json</span><span class="owner">owned by you</span></figcaption>
         <div class="direction-file__detail">
-          <dl class="timing">
-            {[['blocks.hold', '1.20 s'], ['open.hold', '0.60 s'], ['ui.hold', '1.00 s']].map(([label, value]) => (
-              <div><dt>{label}</dt><dd><Ruler /><span>{value}</span></dd></div>
+          <dl class="tune">
+            {holds.map(({ scene, value, from }) => (
+              <div class:list={[value !== from && 'tune__changed']} data-hold={scene}>
+                <dt>{scene}.hold</dt>
+                <dd>
+                  <TuneSlider label={scene + '.hold'} value={value} from={from} />
+                  <span class="tune__value">
+                    <span class="tune__was" data-was hidden={value === from}><Icon name="RefreshCcw" /><s aria-label="was">{from.toFixed(2)}</s></span>
+                    <span class="value-chip" data-value>{value.toFixed(2)} s</span>
+                  </span>
+                </dd>
+              </div>
             ))}
-            <div><dt>theme.scheme</dt><dd><span class="scheme-example">Light <strong>Dark</strong></span></dd></div>
-            <div><dt>theme.accent</dt><dd><span class="swatch-demo"></span><span>#2440F0</span></dd></div>
+            <div class="tune__choice"><dt id="tune-scheme">theme.scheme</dt><dd>
+              <span class="segmented" role="radiogroup" aria-labelledby="tune-scheme">
+                {['Light', 'Dark'].map(scheme => (
+                  <label><input class="sr-only" type="radio" name="tune-scheme" value={scheme.toLowerCase()} checked={scheme.toLowerCase() === initialScheme} disabled /><span>{scheme}</span></label>
+                ))}
+              </span>
+            </dd></div>
+            <div class="tune__choice"><dt>theme.accent</dt><dd><span class="accent-chip"><i class="swatch-demo" style={{ backgroundColor: accent }}></i><code>{accent}</code></span></dd></div>
           </dl>
-          <div id="direction-notes" class="direction-notes">
-            <p class="terminal__bar"><span>1 note</span><span>pinned to a moment</span></p>
-            <blockquote><p class="mono"><b>00:03.50</b> blocks.lines</p><p>{note}</p></blockquote>
+          <div id="direction-notes" class="direction-notes" tabindex="-1">
+            <p class="direction-notes__head"><span>1 note</span><span>pinned to a moment</span></p>
+            <blockquote><p class="mono"><span class="value-chip value-chip--accent">00:10.86</span> blocks.lines</p><p>{note}</p></blockquote>
           </div>
         </div>
         <div class="terminal__bar terminal__foot">
-          <span>3 values, 1 note</span>
-          <button type="button" class="pill pill--accent pill--small" aria-label="Copy example tune file" data-copy={JSON.stringify(tuneExample, null, 2)} hidden>Copy tune file</button>
+          <span><span data-tune-count>{counted(Object.keys(tuneExample.set).length)}</span>, 1 note</span>
+          <button type="button" class="pill pill--accent pill--window" aria-label="Copy example tune file" data-copy={JSON.stringify(tuneExample, null, 2)} hidden><span data-copy-label>Copy tune file</span></button>
         </div>
       </figure>
     </div>

@@ -9,7 +9,7 @@ const craftRules = [
   ['The second render looks different. Can you fix that?', 'Draw every frame from its time alone, so two renders match.', 'motion check'],
 ];
 const requirements = [
-  ['Claude Code', 'for plugin setup'], ['Node', '22.18 or later'], ['Chromium browser', 'Chrome, Brave or Edge'], ['ffmpeg', 'for MP4 and media'],
+  ['Claude Code', 'for plugin setup'], ['Node', '22.18 or later'], ['Chromium browser', 'Chrome, Brave or Edge'], ['ffmpeg', 'for MP4 and media'],
 ];
 const faq = [
   ['Which agents work with Motion?', 'The Claude Code and ChatGPT plugins write film files. Other agents can use the same JSON schema. The local CLI handles preview and rendering.'],
@@ -25,37 +25,42 @@ const faq = [
       <p>The craft guide defines curves, holds and transitions. <code>motion pace</code> flags rhythm problems. <code>motion check</code> tests whether sampled frames repeat.</p>
       <a class="pill pill--small pill--neutral" href={links.craft}>Craft guide <Icon name="ArrowRight" /></a>
     </div>
-    <div class="craft-rules">
-      <div class="craft-rules__head eyebrow" aria-hidden="true"><span>From a prompt</span><span>To a rule</span></div>
+    <div class="craft-rules" data-craft-rules>
+      <div class="craft-rules__head eyebrow" aria-hidden="true"><span>From a prompt</span><i>→</i><span>To a rule</span></div>
       <ol>
-        {craftRules.map(([prompt, rule, source]) => <li><div>{prompt}<span aria-hidden="true">→</span></div><div>{rule}<code>{source}</code></div></li>)}
+        {craftRules.map(([prompt, rule, source]) => (
+          <li data-craft-rule>
+            <div class="craft-rules__prompt"><p>{prompt}</p><span class="craft-rules__arrow" data-craft-arrow aria-hidden="true"><i>→</i></span></div>
+            <div class="craft-rules__rule"><p data-craft-words>{rule}</p><code data-craft-source>{source}</code></div>
+          </li>
+        ))}
       </ol>
     </div>
   </div>
-  <div class="craft-statement">
-    <p>Diorama has spent ten years designing brands and products with founders and startups in finance, tech and real estate.<br /><span>That work shaped our motion craft guide.</span></p>
-    <p>Diorama, the design team behind Motion</p>
+  <div class="craft-statement" data-craft-statement>
+    <p class="craft-statement__quote">Diorama has spent ten years designing brands and products with founders and startups in finance, tech and real estate. <span>That work shaped our motion craft guide.</span></p>
+    <p class="craft-statement__byline">Diorama, the design team behind Motion</p>
   </div>
 </Section>
 <Section id="questions">
   <div class="setup">
-    <SectionHeading id="questions" lead="Setup" tail="and compatibility" />
+    <SectionHeading id="questions" lead="Setup" tail="and compatibility" still />
     <dl>{requirements.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
   </div>
   <div class="questions">{faq.map(([question, answer]) => <div><h3>{question}</h3><p>{answer}</p></div>)}</div>
 </Section>
 <Section id="install">
-  <div class="install-head"><h2 id="install-title">Install Motion</h2><p>Both routes use the same film format and local renderer.</p></div>
+  <div class="install-head"><h2 id="install-title" data-install-title>Install Motion</h2><p>Both routes use the same film format and local renderer.</p></div>
   <div class="install-routes">
     {installRoutes.map(({ title, description, command }, index) => {
       const marketplace = command.indexOf(' --marketplace ');
       const commandId = 'install-command-' + index;
       return (
-        <article class="install-route">
+        <article class="install-route" data-reveal style={`--group: ${index}`}>
           <h3>{title}</h3><p>{description}</p>
           <button type="button" class="install-route__command" aria-label={'Copy ' + title + ' command'} aria-describedby={commandId} data-copy={command} disabled>
             <code id={commandId}>{marketplace === -1 ? command : <>{command.slice(0, marketplace)}{' '}<span class="install-route__marketplace">{command.slice(marketplace + 1)}</span></>}</code>
-            <span class="install-route__copy" data-copy-label aria-hidden="true">Copy</span>
+            <span class="install-route__copy" aria-hidden="true"><span data-copy-label>Copy</span></span>
           </button>
         </article>
       );
@@ -66,4 +71,6 @@ const faq = [
     <a class="underlink" href={links.cli}>CLI docs</a>
     <a class="underlink" href={links.repo}>GitHub</a>
   </nav>
+  <!-- Where the arc is in the section's ground: its sequence starts when this is in view. -->
+  <div class="install-arc" data-install-arc aria-hidden="true"></div>
 </Section>

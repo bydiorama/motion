@@ -1,45 +1,107 @@
 ---
 import Icon from './Icon.astro';
-import Ruler from './Ruler.astro';
-import { links, media, version } from '../lib/content';
+import { version } from '../lib/content';
+import { chapters, choices, introFilm, OPENING_SECONDS } from '../lib/opening';
 
-// Paper supplies the two website states, not playable media or a cue sheet.
-// The approved intro source belongs here when it is available; the link below is explicitly an example.
+const layer = introFilm().scenes[0].layers[0];
+const ticks = Array.from({ length: 427 }, (_, i) => `M${3 * i + .5} 16V${i % 10 === 0 ? 0 : i % 5 === 0 ? 5 : 9}`);
 ---
 <section class="intro-shell" id="intro" data-intro aria-label="Introduction">
   <div class="frame intro-stage" data-intro-stage>
     <div class="intro-open" data-intro-open>
-      <div class="intro-scene">
-        <p class="eyebrow">Motion library <span class="time-chip">{version}</span></p>
-        <h1 tabindex="-1" data-open-title>Editable films<br />from your agent.<br /><span class="quiet">Rendered locally.</span></h1>
-      </div>
-      <div class="intro-timeline">
-        <Ruler kind="hero" />
-        <div class="intro-timeline__info">
-          <span class="time-chip">open</span>
-          <a class="intro-cue" href="#intro-end" data-intro-end-link>Scroll to continue <span aria-hidden="true">↓</span></a>
+      <div class="intro-field" aria-hidden="true"></div>
+      <div class="intro-opening">
+        <div class="intro-scene">
+          <p class="eyebrow">Motion library <span>{version}</span></p>
+          <h1 tabindex="-1"><b class="intro-seed">Motion</b> design<br /><span>for coding agents.</span></h1>
+          <p>Your agent turns a brief into a film in JSON. <br />Edit every move and render locally.</p>
+          <div class="intro-actions">
+            <a href="#install" class="pill pill--accent pill--on">Install Motion</a>
+            <button type="button" class="intro-play" hidden>
+              <svg width="16" height="16" aria-hidden="true"><path d="M3 2.4Q3 1 4.2 1.7L14 7.3Q15.2 8 14 8.7L4.2 14.3Q3 15 3 13.6Z" fill="currentColor" /></svg>
+              Play intro
+            </button>
+            <a href="#intro-end" class="intro-static">See the edit ↓</a>
+          </div>
         </div>
+        <button hidden class="intro-grid" type="button">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+            <path d="M3 2h3v10H3zm5 0h3v10H8z" />
+            <path d="M3 1.5 12 7l-9 5.5Z" />
+          </svg>
+          <span>Pause grid</span>
+        </button>
+      </div>
+    </div>
+    <div class="intro-story">
+      <div class="intro-brief">
+        <p class="intro-label">YOU / FILM BRIEF</p>
+        <p><span>Bring <b>“</b></span><span data-mark="brief">{layer.props.text}</span><span><b>”</b> in <br />with <span data-quantity>four</span> echoes.</span></p>
+      </div>
+      <div class="intro-subject">
+        <p class="intro-label">TITLE</p>
+        <span data-mark="source">{layer.props.text}</span>
+      </div>
+      <div class="intro-file">
+        <p>intro.film.json <span>Written by agent</span></p>
+        <code>
+          <span>{'{'}</span>
+          <span>{'  '}"id": "{layer.id}",</span>
+          <span>{'  '}"use": <b>"{layer.use}"</b>,</span>
+          <span>{'  '}"props": {'{'} "text": <b>"{layer.props.text}"</b> {'}'},</span>
+          <span>{'  '}"params": {'{'} <br /><b>"copies": <span data-count>{layer.params.copies}</span>, "lag": {layer.params.lag}</b><br />{' }'}</span>
+          <span>{'}'}</span>
+        </code>
+      </div>
+      <span data-mark="stage">{layer.props.text}</span>
+    </div>
+    <div class="intro-timeline">
+      <ol aria-hidden="true">
+        {chapters.map(({ id, start }) => <li style={`left:${start / OPENING_SECONDS * 100}%`}>{id}</li>)}
+      </ol>
+      <div class="intro-scrub">
+        {[1280, 326].map(width => (
+          <svg viewBox={`0 0 ${width} 16`} preserveAspectRatio="none" aria-hidden="true">
+            <path d={ticks.slice(0, Math.ceil(width / 3)).join('')} stroke="#424754" />
+            <path d={ticks.slice(0, Math.ceil(width / 3)).join('')} stroke="#9DAFE8" />
+          </svg>
+        ))}
+        <input type="range" min="0" max={OPENING_SECONDS} step="0.01" value="0" aria-label="Intro timeline" />
+      </div>
+      <div class="intro-transport">
+        <span class="intro-time"><span data-timecode>00:00.00</span> / 10.00</span>
+        <span data-scene-name>{chapters[0].scene}</span>
+        <span class="intro-cue">Scroll to play ↓</span>
+        <button type="button" class="intro-pause" hidden>Pause intro</button>
+        <a href="#intro-end" data-intro-end-link>Skip intro</a>
       </div>
     </div>
     <div class="intro-end" id="intro-end" data-intro-end>
-      <div class="intro-end__copy">
-        <h2 tabindex="-1" data-end-title>A video<br />as editable<br /><span class="quiet">JSON.</span></h2>
-        <p>The source holds the scenes, timing and moves. It stays editable after the film renders.</p>
-        <div class="intro-end__actions">
-          <a href="#install" class="pill pill--accent">Install Motion</a>
-          <a class="underlink" href={links.example}>Example film source</a>
+      <div class="intro-copy">
+        <h2 tabindex="-1">Every move<br /><span>stays editable.</span></h2>
+        <p>
+          <span role="status"></span>
+          <span>Change the number of echoes to replay the title. <br />Download the edited film as JSON.</span>
+        </p>
+        <div class="intro-actions">
+          <a href="#install" class="pill pill--accent pill--on">Install Motion</a>
+          <a href="/intro.film.json" download="intro.film.json" data-film-source aria-describedby="film-note">Film source</a>
+        </div>
+        <small id="film-note">The current npm release of Motion (0.4.1) renders this film without the echo outlines.</small>
+      </div>
+      <div class="intro-preview">
+        <div class="intro-matte" aria-hidden="true"></div>
+        <div class="intro-screen" role="img" aria-label="Motion title preview">
+          <div class="intro-word" aria-hidden="true">{layer.props.text}</div>
+        </div>
+        <div class="intro-editor">
+          <span><span>type/echo / </span>copies</span>
+          <div role="group" aria-label="Outlined copies">
+            {choices.map(n => <button type="button" data-copies={n} aria-pressed={n === layer.params.copies} disabled>{n}</button>)}
+          </div>
+          <button type="button" data-replay disabled><Icon name="RefreshCcw" />Replay</button>
         </div>
       </div>
-      <figure class="end-card">
-        <div class="end-card__still">
-          <img src={media('hero-end.png')} alt="" width="1344" height="756" />
-          <div class="end-card__title"><strong>Diorama Motion</strong><span>Motion, by design.</span></div>
-        </div>
-        <figcaption class="end-card__caption">
-          <span>End card</span>
-          <a href="#intro" class="pill pill--small pill--neutral" data-replay><Icon name="RefreshCcw" /> Replay</a>
-        </figcaption>
-      </figure>
     </div>
   </div>
 </section>

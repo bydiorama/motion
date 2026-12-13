@@ -7,15 +7,17 @@
   "narrative": "narrative/feature-announcement",
   "style": "style/clean-explainer",
   "poster": 2.2,
+  "theme": { "ui": "zero", "scheme": "light", "accent": "#2440F0", "vars": { "--ui-weight-bold": "300", "--ui-weight-semibold": "400", "--m-bg-base": "light-dark(#FFFFFF, #101218)", "--m-bg-sunken": "light-dark(#EEF0F8, #0C0D10)", "--m-bg-surface": "light-dark(#F8F9FD, #1B1F29)" } },
   "scenes": [
     {
       "id": "headline",
       "intent": "Say the news in one line.",
       "uses": ["scene/kinetic-headline", "type/word-build"],
       "layers": [
-        { "id": "eyebrow", "use": "el/text", "props": { "text": "New this week" }, "style": { "size": "caption", "color": "muted", "font": "mono" }, "enter": "fade" },
-        { "id": "title", "use": "type/word-build", "at": 0.3, "props": { "text": "Meet the new shared calendar", "accent": ["calendar"] }, "style": { "size": "headline", "width": 70 } },
-        { "id": "sub", "use": "el/text", "at": "title.end + 0.1", "props": { "text": "One schedule for every team." }, "style": { "size": "title", "color": "muted" }, "enter": { "move": "rise", "amount": 24 } }
+        { "id": "matrix", "use": "el/box", "props": { "fill": "repeating-linear-gradient(90deg, transparent 0 12px, var(--m-bg-base) 12px 16px), repeating-linear-gradient(transparent 0 12px, var(--m-bg-base) 12px 16px), repeating-linear-gradient(115deg, transparent 0, var(--m-accent) 150px, transparent 156px, transparent 170px)" }, "params": { "width": 592, "height": 656, "radius": 0 }, "place": { "x": 77, "y": 50, "anchor": "center" }, "enter": { "move": "wipe-right", "duration": 1.1 } },
+        { "id": "eyebrow", "use": "el/text", "props": { "text": "New this week" }, "style": { "size": "caption", "color": "muted", "font": "mono", "align": "left" }, "enter": "fade", "place": { "x": 7, "y": 19, "anchor": "left" } },
+        { "id": "title", "use": "type/word-build", "at": 0.3, "props": { "text": "Meet the new\nshared calendar", "accent": ["calendar"] }, "style": { "size": "headline", "width": 52, "align": "left", "css": { "font-size": "calc(var(--m-u) * 6.35)" } }, "place": { "x": 7, "y": 47, "anchor": "left" } },
+        { "id": "sub", "use": "el/text", "at": "title.end + 0.1", "props": { "text": "One schedule for every team." }, "style": { "size": "title", "color": "muted", "align": "left" }, "enter": { "move": "rise", "amount": 24 }, "place": { "x": 7, "y": 74, "anchor": "left" } }
       ],
       "hold": 0.9,
       "out": { "use": "transition/blur-dissolve" }
@@ -26,7 +28,7 @@
       "uses": ["scene/stat-with-evidence", "fx/counter-roll", "type/accent-number"],
       "background": "sunken",
       "layers": [
-        { "id": "number", "use": "fx/counter-roll", "at": 0.3, "props": { "value": 12 }, "style": { "size": "hero", "color": "accent" } },
+        { "id": "number", "use": "fx/counter-roll", "at": 0.3, "props": { "value": 12 }, "style": { "size": "hero", "color": "accent", "css": { "font-size": "calc(var(--m-u) * 22)" } } },
         { "id": "label", "use": "el/text", "at": "number.start + 0.25", "props": { "text": "teams, one schedule" }, "style": { "size": "title" }, "enter": { "move": "rise", "amount": 24 } }
       ],
       "hold": 1.0,
@@ -37,8 +39,9 @@
       "intent": "Show the request being typed.",
       "uses": ["scene/zoomed-ui", "ui/prompt-typing"],
       "layers": [
-        { "id": "field", "use": "el/box", "props": { "fill": "surface" }, "params": { "width": 1280, "height": 150, "radius": 75 }, "place": { "x": 50, "y": 50 }, "enter": { "move": "scale", "amount": 0.06 } },
-        { "id": "query", "use": "type/typed-title", "at": "field.end", "props": { "text": "Find a free hour next week" }, "place": { "x": 20, "y": 50, "anchor": "left" }, "style": { "size": "title", "align": "left" } }
+        { "id": "field", "use": "el/box", "props": { "fill": "surface" }, "params": { "width": 1280, "height": 150, "radius": 20 }, "place": { "x": 50, "y": 50 }, "enter": { "move": "scale", "amount": 0.06 }, "style": { "css": { "border": "2px solid var(--m-border)" } } },
+        { "id": "query", "use": "type/typed-title", "at": "field.end", "props": { "text": "Find a free hour next week" }, "place": { "x": 20, "y": 50, "anchor": "left" }, "style": { "size": "title", "align": "left" } },
+        { "id": "cursor", "use": "el/box", "props": { "fill": "accent" }, "params": { "width": 16, "height": 64, "radius": 0 }, "place": { "x": 79, "y": 50, "anchor": "left" }, "enter": "fade", "at": "query.end" }
       ],
       "hold": 1.0,
       "tracks": { "scale": [[0, 1], [3, 1.05, "sine.inOut"]] },
@@ -62,7 +65,7 @@
       "uses": ["scene/end-card"],
       "background": "inverse",
       "layers": [
-        { "id": "name", "use": "type/scramble", "at": 0.3, "props": { "text": "CALENDAR" }, "style": { "size": "headline", "font": "mono" } }
+        { "id": "name", "use": "type/scramble", "at": 0.3, "props": { "text": "CALENDAR" }, "style": { "size": "headline", "font": "display", "css": { "letter-spacing": "0.12em" } } }
       ],
       "hold": "$hold_end"
     }

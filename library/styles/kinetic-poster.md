@@ -42,7 +42,7 @@ since: 0.3.0
 
 ## Character
 
-A poster that moves. One idea, set as large as the frame allows, in a heavy grotesque or a condensed face; two colours, the brand colour and its inverse, swapped hard on the beat. Type is uncovered rather than faded: masks, blocks and slanted wipes, never a dissolve.
+Set one short idea in a heavy grotesque or condensed face. Swap the brand colour and its inverse on the beat. Uncover the words with a mask, block or slanted wipe and hold the complete poster.
 
 ## Rules
 

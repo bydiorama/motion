@@ -3,7 +3,7 @@
     {
       "slug": "style/brand-system",
       "summary": "Calm grid, generous space. For identity presentations.",
-      "character": "Everything sits on one grid and moves along it. Long holds, one colour change per beat, and the mark is the only thing that is ever centred.",
+      "character": "Build the lockup on an ink ground with fine rules and light display type. Move each piece one grid interval at a time. Hold the mark alone at centre and change one colour per beat.",
       "uses": [
         "scene/specimen-grid",
         "scene/grid-wall",
@@ -42,7 +42,7 @@
     {
       "slug": "style/clean-explainer",
       "summary": "Bright, precise, product-first. For feature announcements.",
-      "character": "Ease-out entrances, word-by-word text, enlarged product UI. Nothing on screen that is not about the message.",
+      "character": "Use white space and dark ink to separate a light headline from a single enlarged control. Ease the words in first, then let a blue highlight land on the action. Hold the result long enough to read twice.",
       "uses": [
         "scene/kinetic-headline",
         "scene/stat-with-evidence",
@@ -74,7 +74,7 @@
     {
       "slug": "style/dark-showcase",
       "summary": "Cinematic, dense, confident. For launches of platforms and multi-tool products.",
-      "character": "Bursts and dives carry the energy at the start and end. The product tour in the middle uses hard cuts inside a fixed layout.",
+      "character": "Frame a single lit object against deep ink. Let a narrow blue crest travel across a square matrix to reveal its edges. Dive in, cut between details on a fixed grid, then pull back and hold the light title.",
       "uses": [
         "scene/hero-object",
         "rig/tumbling-object",
@@ -112,7 +112,7 @@
     {
       "slug": "style/editorial-type",
       "summary": "Typography is the hero. For type, design and writing tools, and brand manifestos.",
-      "character": "About one style change per second, on the music. Layout grids may stay visible. Poster-like frames.",
+      "character": "Set light display lines against a precise column edge. Change scale or alignment once per second on the music. Carry one blue rule across a cut from ink to paper.",
       "uses": [
         "type/writing-ticker",
         "type/per-word-restyle",
@@ -141,7 +141,7 @@
     {
       "slug": "style/kinetic-poster",
       "summary": "A single poster frame that moves. For social and outdoor screens.",
-      "character": "A poster that moves. One idea, set as large as the frame allows, in a heavy grotesque or a condensed face; two colours, the brand colour and its inverse, swapped hard on the beat. Type is uncovered rather than faded: masks, blocks and slanted wipes, never a dissolve.",
+      "character": "Set one short idea in a heavy grotesque or condensed face. Swap the brand colour and its inverse on the beat. Uncover the words with a mask, block or slanted wipe and hold the complete poster.",
       "uses": [
         "type/block-reveal",
         "type/char-cascade",
@@ -176,7 +176,7 @@
     {
       "slug": "style/product-ui",
       "summary": "Interface up close, led by the cursor. For app demos.",
-      "character": "The interface is the hero, enlarged until its text is readable. The camera follows the cursor; nothing moves that the person using the app would not see move.",
+      "character": "Enlarge the interface until its labels read clearly. Frame it with a fine keyline on a pale surface. Follow the cursor, let the selected control take the accent, then stop the camera while the result appears.",
       "uses": [
         "scene/zoomed-ui",
         "ui/cursor-click",
@@ -210,7 +210,7 @@
     {
       "slug": "style/studio-loop",
       "summary": "Calm, endless, object-like. For portfolio posts, covers and presentation backgrounds.",
-      "character": "One rig, constant speed, seamless loop. Tiles mix photos, single glyphs on solid colour and short words. Offer a normal and a closer camera variant.",
+      "character": "Move one rig at constant speed and match the last frame to the first. Space the tiles evenly on a neutral ground. Alternate photographs, fine display glyphs and short words. Offer a closer second view.",
       "uses": [
         "rig/orbit-ring",
         "rig/rolodex",

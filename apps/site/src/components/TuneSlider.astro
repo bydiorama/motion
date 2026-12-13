@@ -1,0 +1,25 @@
+---
+import { holdAt, LAST_TICK, tickMark, tickOf, tickX } from '../lib/tune';
+interface Props {
+  label: string;
+  /** The tuned hold, in seconds. */
+  value: number;
+  /** The film's own hold, marked where it was. */
+  from: number;
+}
+const { label, value, from } = Astro.props;
+const handle = tickOf(value);
+const film = tickOf(from);
+const ticks = Array.from({ length: LAST_TICK + 1 }, (_, i) => ({ x: tickX(i), ...tickMark(i, handle) }));
+---
+<span class="tune-slider">
+  <svg viewBox="0 0 257 36" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    {ticks.map(({ x, top, bottom, played, opacity }) => (
+      <line class:list={[played && 'tune-slider__played']} x1={x} x2={x} y1={top} y2={bottom} opacity={opacity} vector-effect="non-scaling-stroke" data-tick />
+    ))}
+    <!-- The handle covers this mark while the hold is the film's own. -->
+    <line class="tune-slider__from" x1={tickX(film)} x2={tickX(film)} y1="7" y2="29" vector-effect="non-scaling-stroke" />
+    <line class="tune-slider__handle" x1={tickX(handle)} x2={tickX(handle)} y1="6" y2="30" vector-effect="non-scaling-stroke" data-handle />
+  </svg>
+  <input type="range" min="0" max={LAST_TICK} value={handle} aria-label={label} aria-valuetext={holdAt(handle) + ' seconds'} data-film={film} disabled />
+</span>

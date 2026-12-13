@@ -2,7 +2,7 @@
 // into Claude or ChatGPT. The brief is `writeBrief(answers)`: the same function
 // the CLI runs, so the page and `motion brief` can never disagree. The answers live
 // in the URL fragment, so a link reopens the same brief.
-import { checkAnswers, FEELS, FORMATS, writeBrief, type BriefContext } from '../brief/brief.ts';
+import { briefTheme, checkAnswers, FEELS, FORMATS, writeBrief, type BriefContext } from '../brief/brief.ts';
 import type { Answers, Family, Feel, Format, LibraryNarrative } from '../brief/types.ts';
 import type { Film } from '../film/types.ts';
 import { feelPreview, movePreview, typePreview, type Tone } from './previews.ts';
@@ -225,9 +225,10 @@ export function createWizard(root: HTMLElement, ctx: BriefContext) {
           return b;
         });
         const color = h('input', { type: 'color', 'aria-label': 'Accent colour' });
-        color.value = a.accent ?? '#2440f0';
+        const look = briefTheme(a);
+        color.value = look.accent;
         color.oninput = () => set('accent', color.value, true);
-        const clear = chip('No accent', !a.accent, () => { a = { ...a }; delete a.accent; touched.add('accent'); save(); render(); });
+        const clear = chip('Default accent', !a.accent, () => { a = { ...a }; delete a.accent; touched.add('accent'); save(); render(); });
         return [
           h('div', { class: 'mw-group' },
             slider('Length', a.duration, { min: 5, max: 120, step: 1, unit: 's' }, (v) => set('duration', v, true),
@@ -236,7 +237,7 @@ export function createWizard(root: HTMLElement, ctx: BriefContext) {
           h('div', { class: 'mw-group' }, h('h2', {}, 'Formats'), h('p', {}, 'The first one is made first; the others are re-laid, not cropped.'), h('div', { class: 'mw-chips' }, ...formats)),
           h('div', { class: 'mw-group' }, h('h2', {}, 'Brand'),
             h('div', { class: 'mw-color' }, color, clear,
-              chip('Light', a.scheme !== 'dark', () => set('scheme', 'light')), chip('Dark', a.scheme === 'dark', () => set('scheme', 'dark')))),
+              chip('Light', look.scheme !== 'dark', () => set('scheme', 'light')), chip('Dark', look.scheme === 'dark', () => set('scheme', 'dark')))),
         ];
       },
     },

@@ -7,7 +7,7 @@ origin: designed
 tokens:
   beat: 3
 surface:
-  canvas: off-white
+  canvas: dark ink
   texture: null
   accent_colours: 1
   typefaces: 1
@@ -46,4 +46,4 @@ since: 0.5.0
 
 ## Character
 
-Everything sits on one grid and moves along it. Long holds, one colour change per beat, and the mark is the only thing that is ever centred.
+Build the lockup on an ink ground with fine rules and light display type. Move each piece one grid interval at a time. Hold the mark alone at centre and change one colour per beat.

@@ -38,4 +38,4 @@ since: 0.3.0
 
 ## Character
 
-One rig, constant speed, seamless loop. Tiles mix photos, single glyphs on solid colour and short words. Offer a normal and a closer camera variant.
+Move one rig at constant speed and match the last frame to the first. Space the tiles evenly on a neutral ground. Alternate photographs, fine display glyphs and short words. Offer a closer second view.

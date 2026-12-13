@@ -1,13 +1,40 @@
 ---
-interface Props { kind?: 'hero' | 'dock' | 'rail' | 'sample' }
-const { kind = 'sample' } = Astro.props;
-const count = { hero: 241, dock: 241, rail: 61, sample: 55 }[kind];
+interface Props {
+  kind?: 'hero' | 'dock' | 'rail' | 'sample';
+  /** Chapter boundaries, as fractions of the ruler. */
+  marks?: readonly number[];
+  /** Where the playhead rests before anything moves it. */
+  at?: number;
+}
+const { kind = 'sample', marks = [], at } = Astro.props;
+/** How many ticks, how tall the box is, which ticks stand taller, and where each sort starts. */
+const { count, box, every, tall, short, lit } = {
+  hero: { count: 420, box: 16, every: 7, tall: 6, short: 10, lit: 3 },
+  dock: { count: 420, box: 16, every: 7, tall: 6, short: 10, lit: 3 },
+  rail: { count: 64, box: 12, every: 16, tall: 2, short: 7, lit: 3 },
+  sample: { count: 32, box: 9, every: 4, tall: 0, short: 4, lit: 0 },
+}[kind];
+const ticks = Array.from({ length: count + 1 }, (_, i) => i);
+const draw = (list: readonly number[], top: number) => list.map(i => `M${i} ${top}V${box}`).join('');
+// A phone keeps only the taller ticks of the long rulers, and every other tick of the rail's.
+const coarse = ticks.filter(i => i % every === 0);
+const fine = ticks.filter(i => i % every !== 0 && (kind !== 'rail' || i % 2 === 0));
+const between = kind === 'rail' ? ticks.filter(i => i % 2 === 1) : [];
+const viewBox = `0 0 ${count} ${box}`;
 ---
-<div class:list={['ruler', 'ruler--' + kind]} aria-hidden="true">
-  <svg viewBox={`0 0 ${count - 1} 16`} preserveAspectRatio="none" focusable="false">
-    <g>
-      {Array.from({ length: count }, (_, i) => <line x1={i} x2={i} y1={i % 10 === 0 ? 1 : i % 5 === 0 ? 5 : 10} y2="16" vector-effect="non-scaling-stroke" />)}
-    </g>
+<div class:list={['ruler', 'ruler--' + kind]} style={at === undefined ? undefined : `--at: ${at}`} aria-hidden="true">
+  <svg viewBox={viewBox} preserveAspectRatio="none" focusable="false">
+    <path d={draw(coarse, tall)} vector-effect="non-scaling-stroke" />
+    <path class="ruler__fine" d={draw(fine, short)} vector-effect="non-scaling-stroke" />
+    {between.length > 0 && <path class="ruler__between" d={draw(between, short)} vector-effect="non-scaling-stroke" />}
+    {marks.length > 0 && <path class="ruler__marks" d={marks.map(mark => `M${mark * count} 0V${box}`).join('')} vector-effect="non-scaling-stroke" />}
   </svg>
-  {kind !== 'sample' && <i class="ruler__playhead"></i>}
+  <span class="ruler__played"><span>
+    <svg viewBox={viewBox} preserveAspectRatio="none" focusable="false">
+      <path d={draw(coarse, lit)} vector-effect="non-scaling-stroke" />
+      <path class="ruler__fine" d={draw(fine, kind === 'sample' ? short : lit)} vector-effect="non-scaling-stroke" />
+      {between.length > 0 && <path class="ruler__between" d={draw(between, lit)} vector-effect="non-scaling-stroke" />}
+    </svg>
+  </span></span>
+  {kind !== 'sample' && <span class="ruler__carriage"><i class="ruler__playhead"></i></span>}
 </div>

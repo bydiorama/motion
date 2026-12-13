@@ -28,12 +28,12 @@ test('a panel left alone writes no overrides', () => {
 test('dials write only what changed, addressed by id', () => {
   const panel = buildPanel(film)!;
   const values = nested(panel, {
-    [path('look', 'dark')]: true,
+    [path('look', 'dark')]: false,
     [path('ring', 'orbit', 'tilt')]: { x: 30, y: -10 },
     [path('ring', 'orbit', 'period')]: 12,
   });
   assert.deepEqual(overridesFrom(values, panel, panel, {}), {
-    'theme.scheme': 'dark',
+    'theme.scheme': 'light',
     'scenes.ring.layers.orbit.params.tilt_z': 30,
     'scenes.ring.layers.orbit.params.tilt_x': -10,
     'scenes.ring.layers.orbit.params.period': 12,

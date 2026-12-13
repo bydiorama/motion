@@ -34,4 +34,4 @@ since: 0.3.0
 
 ## Character
 
-About one style change per second, on the music. Layout grids may stay visible. Poster-like frames.
+Set light display lines against a precise column edge. Change scale or alignment once per second on the music. Carry one blue rule across a cut from ink to paper.

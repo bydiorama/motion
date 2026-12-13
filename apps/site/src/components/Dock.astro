@@ -5,10 +5,10 @@ import { links, sections, number } from '../lib/content';
 <nav class="frame dock" aria-label="Filmstrip chapters" data-dock hidden>
   <div class="dock__top">
     <p class="dock__readout">page <span data-dock-readout>01 intro</span></p>
-    <p class="dock__cue">Scroll moves the playhead</p>
+    <p class="dock__cue"><span data-dock-idle>Scroll moves the playhead</span><span data-dock-playing aria-hidden="true" hidden><span>playing</span> <b></b></span></p>
     <div class="dock__tools">
-      <a href="#direction">Tune</a>
-      <a href="#direction-notes">Notes</a>
+      <a href="#direction-tune" data-dock-tool>Tune</a>
+      <a href="#direction-notes" data-dock-tool>Notes</a>
       <a href={links.repo} aria-label="Motion source on GitHub">Source</a>
     </div>
   </div>
@@ -16,7 +16,9 @@ import { links, sections, number } from '../lib/content';
     <Ruler kind="dock" />
     <ol class="dock__links">
       {sections.map(([key, title], index) => (
-        <li><a href={'#' + key} aria-label={`Chapter ${number(index)}: ${title}`} data-dock-link><span>{number(index)} {title.toLowerCase()}</span></a></li>
+        <li style={`--from: ${index / sections.length}; --span: ${1 / sections.length}`}>
+          <a href={'#' + key} aria-label={`Chapter ${number(index)}: ${title}`} data-dock-link><span>{number(index)}<span class="dock__name"> {title.toLowerCase()}</span></span></a>
+        </li>
       ))}
     </ol>
   </div>

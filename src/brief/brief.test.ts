@@ -48,10 +48,25 @@ test('answers that point at nothing are reported, not guessed', () => {
 
 test('the starter film in the brief is a valid film', async () => {
   const { resolveFilm } = await import('../film/resolve.ts');
-  for (const target of ['agent', 'chat'] as const) {
-    const text = writeBrief({ ...answers, target, accent: '#2440F0', scheme: 'dark' }, ctx);
+  for (const { slug: style } of ctx.library.styles) for (const target of ['agent', 'chat'] as const) {
+    const text = writeBrief({ ...answers, style, target, accent: '#2440F0', scheme: 'dark' }, ctx);
     const json = /## The film[\s\S]*?```json\n([\s\S]*?)\n```/.exec(text)![1]!;
     const res = resolveFilm(JSON.parse(json));
     assert.deepEqual(res.issues.filter((i) => i.level === 'error'), []);
   }
+});
+
+test('new briefs carry their look and respect independent brand choices', () => {
+  const film = (changes: Partial<Answers>) => JSON.parse(writeBrief({ ...answers, ...changes }, ctx).split('## The film')[1]!.split('```json')[1]!.split('```')[0]!);
+  const light = film({});
+  assert.deepEqual(light.scenes[0].layers[0].props.accent, ['conflicts']);
+  assert.ok(light.scenes[0].hold > 1);
+  assert.equal(light.theme.scheme, 'light');
+  assert.equal(light.theme.accent, '#2440F0');
+  assert.equal(light.theme.vars['--ui-weight-bold'], '300');
+  assert.equal(film({ scheme: 'dark' }).theme.accent, '#B4C5FF');
+  assert.equal(film({ accent: '#a10000' }).theme.accent, '#a10000');
+  const poster = film({ style: 'style/kinetic-poster' });
+  assert.equal(poster.theme.vars['--ui-weight-bold'], '700');
+  assert.equal(poster.scenes[0].layers[0].use, 'type/block-reveal');
 });
