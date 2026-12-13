@@ -4,6 +4,7 @@ import Section from './Section.astro';
 import SectionHeading from './SectionHeading.astro';
 import TuneSlider from './TuneSlider.astro';
 import { counted } from '../lib/tune';
+import reel from '../../../../films/craft-reel.film.json';
 
 /** One line of the film file: as it stands, what the last cut had there, and the width it is for. */
 interface Line { text: string; was?: string; only?: 'wide' | 'phone'; tuned?: boolean }
@@ -14,7 +15,7 @@ const lines: Line[] = [
   { text: '  "background": "sunken",', was: '  "background": "base",' },
   { text: '  "layers": [ … ],', only: 'phone' },
   { text: '  "layers": [', only: 'wide' },
-  { text: '    {', only: 'wide' },
+  { text: '    …, {', only: 'wide' },
   { text: '      "id": "lines",', only: 'wide' },
   { text: '      "use": "type/block-reveal",', was: '      "use": "type/mask-reveal",', only: 'wide' },
   { text: '      "props": { "text": "Brand.\\nProduct.\\nMotion.",', was: '      "props": { "text": "Brand, product, motion.",', only: 'wide' },
@@ -22,33 +23,36 @@ const lines: Line[] = [
   { text: '    }', only: 'wide' },
   { text: '  ],', only: 'wide' },
   { text: '  "hold": 0.8,', tuned: true },
-  { text: '  "out": { "use": "transition/slant-wipe" }', was: '  "out": { "use": "transition/push" }' },
+  { text: '  "out": { "use": "transition/slant-wipe", … }', was: '  "out": { "use": "transition/push" }' },
   { text: '}' },
 ];
 /** Keys and punctuation stay quiet; values are bright. */
 const tokens = (text: string) => text.split(/("[^"]*":?|\b\d[\d.]*)/).map((part, i) => ({ part, value: i % 2 === 1 && !part.endsWith(':') }));
 
 const note = 'Hold the three lines a beat longer before the slant wipe.';
-const holds = [{ scene: 'blocks', value: 1.2, from: 0.8 }, { scene: 'open', value: 0.6, from: 0.6 }, { scene: 'ui', value: 1, from: 1 }];
-const accent = '#2440F0';
+const holds = ['blocks', 'open', 'ui'].map(scene => {
+  const from = Number(reel.scenes.find(({ id }) => id === scene)!.hold);
+  return { scene, from, value: scene === 'blocks' ? 1.2 : from };
+});
+const { accent, scheme: initialScheme } = reel.theme;
 const tuneExample = {
-  set: { 'scenes.blocks.hold': 1.2, 'theme.scheme': 'dark', 'theme.accent': accent },
-  notes: [{ id: 'hold-lines', t: 3.5, scene: 'blocks', layer: 'lines', text: note, status: 'open' }],
+  set: { 'scenes.blocks.hold': 1.2 },
+  notes: [{ id: 'hold-lines', t: 10.86, scene: 'blocks', layer: 'lines', text: note, status: 'open' }],
 };
 ---
 <Section id="direction">
   <SectionHeading id="direction" lead="Edits survive" tail="a new cut" description="The film file holds the scenes. A separate tune file holds timing changes and pinned notes. The studio flags overrides whose scene or layer no longer exists." />
   <div class="direction-well" aria-label="Example film excerpt and tune file">
-    <div class="direction-files" data-tune>
+    <div class="direction-files" data-tune data-scheme={initialScheme} data-accent={accent}>
       <figure class="terminal direction-file" data-film-file>
-        <figcaption class="terminal__bar"><span>films/hero.film.json</span><span class="owner owner--agent"><span class="owner__verb">written </span>by the agent</span></figcaption>
+        <figcaption class="terminal__bar"><span>films/craft-reel.film.json</span><span class="owner owner--agent"><span class="owner__verb">written </span>by the agent</span></figcaption>
         <pre class="direction-code"><code data-code>{lines.map(({ text, was, only, tuned }) => (
           <span class:list={['code-row', only && 'code-row--' + only, tuned && 'code-row--tuned']} data-tuned={tuned && 'blocks'}><span class="code-row__now">{tokens(text).map(({ part, value }) => value ? <b>{part}</b> : part)}</span><span class="code-row__was" aria-hidden="true" hidden>{tokens(was ?? text).map(({ part, value }) => value ? <b>{part}</b> : part)}</span>{tuned && <span class="code-row__tuned" data-tuned-text>tuned to 1.20 s</span>}</span>
         ))}</code></pre>
-        <p class="terminal__bar terminal__foot"><span>scene 2 of 6, rewritten <span class="foot-long">on </span>each <span class="foot-long">new </span>cut</span></p>
+        <p class="terminal__bar terminal__foot"><span>scene 4 of 10, rewritten <span class="foot-long">on </span>each <span class="foot-long">new </span>cut</span></p>
       </figure>
       <figure class="terminal direction-file" id="direction-tune" tabindex="-1">
-        <figcaption class="terminal__bar"><span>films/hero.tune.json</span><span class="owner">owned by you</span></figcaption>
+        <figcaption class="terminal__bar"><span>films/craft-reel.tune.json</span><span class="owner">owned by you</span></figcaption>
         <div class="direction-file__detail">
           <dl class="tune">
             {holds.map(({ scene, value, from }) => (
@@ -66,15 +70,15 @@ const tuneExample = {
             <div class="tune__choice"><dt id="tune-scheme">theme.scheme</dt><dd>
               <span class="segmented" role="radiogroup" aria-labelledby="tune-scheme">
                 {['Light', 'Dark'].map(scheme => (
-                  <label><input class="sr-only" type="radio" name="tune-scheme" value={scheme.toLowerCase()} checked={scheme === 'Dark'} disabled /><span>{scheme}</span></label>
+                  <label><input class="sr-only" type="radio" name="tune-scheme" value={scheme.toLowerCase()} checked={scheme.toLowerCase() === initialScheme} disabled /><span>{scheme}</span></label>
                 ))}
               </span>
             </dd></div>
-            <div class="tune__choice"><dt>theme.accent</dt><dd><span class="accent-chip"><i class="swatch-demo"></i><code>{accent}</code></span></dd></div>
+            <div class="tune__choice"><dt>theme.accent</dt><dd><span class="accent-chip"><i class="swatch-demo" style={{ backgroundColor: accent }}></i><code>{accent}</code></span></dd></div>
           </dl>
           <div id="direction-notes" class="direction-notes" tabindex="-1">
             <p class="direction-notes__head"><span>1 note</span><span>pinned to a moment</span></p>
-            <blockquote><p class="mono"><span class="value-chip value-chip--accent">00:03.50</span> blocks.lines</p><p>{note}</p></blockquote>
+            <blockquote><p class="mono"><span class="value-chip value-chip--accent">00:10.86</span> blocks.lines</p><p>{note}</p></blockquote>
           </div>
         </div>
         <div class="terminal__bar terminal__foot">

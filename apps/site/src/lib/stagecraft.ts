@@ -1,7 +1,6 @@
 /** What the page's sequences share: the library's curves, and how a stage waits, wakes and is drawn. */
 import { resolveEase } from '../../../../src/core/ease.ts';
 import type { slantWipe } from '../../../../src/primitives/transition/slant-wipe.ts';
-import { levelAt, type Still, type Tiles } from './tiles';
 
 export const snap = resolveEase('snap.out');
 export const glide = resolveEase('cubic.inOut');
@@ -25,26 +24,3 @@ export function bring(element: HTMLElement, k: number, rise = 6) {
 /** What has not had its turn yet waits at this strength, so a stage is never an empty panel. */
 export const DIM = 0.35;
 export const wake = (element: HTMLElement, k: number) => bring(element, mix(DIM, 1, k), 0);
-/** The tiles load as their stage comes near, and the sequence waits for them. */
-export const drawn = (...tiles: Tiles[]) => ({
-  prepare: () => Promise.all(tiles.map(each => each.load())).then(() => {}),
-  ready: () => tiles.every(({ still }) => still !== null),
-});
-
-/** The height of a still's curve in each column: the middle of its brightest tiles. */
-export function trace(still: Still) {
-  const { columns, rows } = still;
-  // A column without tiles, such as one cut by the edge, keeps the height of the one before.
-  let last = rows / 2;
-  return Array.from({ length: columns }, (_, column) => {
-    let weight = 0;
-    let sum = 0;
-    for (let row = 0; row < rows; row++) {
-      const bright = levelAt(still, column, row) ** 4;
-      weight += bright;
-      sum += bright * row;
-    }
-    if (weight) last = sum / weight;
-    return last;
-  });
-}

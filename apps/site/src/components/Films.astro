@@ -26,7 +26,7 @@ import { studioFilms, starterFilms, media, links } from '../lib/content';
           <ul class="starter__files">
             {starterFilms.map(([slug, label, ratio, still]) => (
               <li><a href={links.films.replace('/tree/', '/blob/') + '/' + slug + '.film.json'} data-starter-film={slug}>
-                <span class="starter__thumb"><img class:list={[ratio === '4:5' && 'starter__tall']} alt="" src={media('starter-' + still + '.png')} loading="lazy" width="72" height="45" decoding="async" /></span>
+                <span class="starter__thumb"><img alt="" src={media('starter-' + still + '.png')} loading="lazy" width="72" height="45" decoding="async" /></span>
                 <span class="starter__name"><code>{slug}</code><span>{label}</span></span><code>{ratio}</code>
               </a></li>
             ))}

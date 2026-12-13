@@ -3,11 +3,11 @@ import { progress, resolveEase } from '../../../../src/core/ease.ts';
 import { pathDraw } from '../../../../src/primitives/fx/path-draw.ts';
 import { fillLevel, fillShares, fillText } from '../../../../src/primitives/type/fill-text.ts';
 import { maskReveal } from '../../../../src/primitives/type/mask-reveal.ts';
-import { media } from './content';
+import { reduced } from './motion';
 import type { StageSequence } from './player';
 import { clamp } from './position';
-import { all, context, defaults, DIM, drawn, even, glide, mix, snap, trace, wake } from './stagecraft';
-import { createTiles, TOP_LEVEL } from './tiles';
+import { all, context, defaults, even, glide, mix, snap, wake } from './stagecraft';
+import { ridge, surface } from './tiles';
 
 /* Craft: an arrow crosses from each prompt, and the rule fills word by word where it lands. */
 const CROSS = .42;
@@ -71,30 +71,69 @@ export function craft(): StageSequence[] {
       seek: time => rules.forEach(({ seek }, i) => seek(Math.max(0, time - STEP * i))),
     },
     ...rules.map(({ length, seek }, i) => ({ stage: rows[i], scope: rows[i], when: matchMedia('(max-width: 800px)'), name: fillText.slug, length, seek })),
-    copper(statement),
+    horizon(statement),
   ];
 }
 
-/** After the last rule, carry the eye along the copper ridge and leave the text still. */
-function copper(stage: HTMLElement): StageSequence {
-  const tiles = createTiles(stage, media('craft.png'));
+/** The same crest follows the introductory sweep and a fine pointer. The quote has
+ * its own measured quiet zone, including when its line breaks change. */
+function horizon(stage: HTMLElement): StageSequence {
+  const quote = stage.querySelector<HTMLElement>('.craft-statement__quote')!;
   const length = 2.64;
-  let curve: number[] = [];
+  let ceiling = .3;
+  let x = .5, y = 0, power = 0;
+  let targetX = x, targetY = y, target = 0;
+  let phase = 1;
+  let frame = 0;
+  const field = surface(stage, (cell, t) => {
+    const { u, v } = cell;
+    if (v >= ceiling) return 0;
+    const pass = clamp(1 - Math.abs(u - (1.55 * t - .275)) * 3.8);
+    const near = power * Math.exp(-((u - x) ** 2) * 37);
+    const bend = .17 * Math.sin(8 * u - 5 * t) + .09 * Math.sin(14 * u + 2 * t);
+    const centre = ceiling * (.43 + bend - .14 * pass + .38 * near * (y - .5));
+    const intensity = .7 + .28 * pass + .55 * near;
+    return ridge(cell, centre, .96 * ceiling, 4 * t + near) * intensity * clamp((1 - v / ceiling) * 3.8);
+  });
+  new ResizeObserver(() => {
+    ceiling = quote.offsetTop / stage.clientHeight;
+    field.paint(phase, 1, true);
+  }).observe(stage);
+  const tick = () => {
+    x = mix(x, targetX, .16);
+    y = mix(y, targetY, .16);
+    power = mix(power, target, .13);
+    const done = Math.abs(power - target) < .003 && (!target || Math.abs(targetX - x) + Math.abs(targetY - y) < .002);
+    if (done) power = target;
+    field.paint(phase, 1, true);
+    frame = done ? 0 : requestAnimationFrame(tick);
+  };
+  const reset = () => {
+    cancelAnimationFrame(frame);
+    frame = power = target = 0;
+    field.paint(phase, 1, true);
+  };
+  stage.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch' || reduced.matches) return;
+    const box = stage.getBoundingClientRect();
+    targetX = clamp((event.clientX - box.left) / box.width);
+    targetY = clamp((event.clientY - box.top) / (box.height * ceiling));
+    if (!power) x = targetX;
+    target = 1;
+    if (!frame) frame = requestAnimationFrame(tick);
+  }, { passive: true });
+  stage.addEventListener('pointerleave', () => {
+    target = 0;
+    if (power && !frame) frame = requestAnimationFrame(tick);
+  });
+  new IntersectionObserver(([entry]) => { if (!entry.isIntersecting && power) reset(); }).observe(stage);
+  reduced.addEventListener('change', reset);
+  document.addEventListener('visibilitychange', reset);
   return {
-    stage, scope: stage, name: 'craft', length, visible: .75, ...drawn(tiles),
+    stage, scope: stage, name: 'craft', length, visible: .75, anytime: true,
     seek(time) {
-      if (!tiles.still || time >= length) return tiles.hide();
-      if (!curve.length) curve = trace(tiles.still);
-      const head = mix(-24, curve.length + 24, progress(time, 0, length, glide));
-      const strength = clamp(time / .4) * clamp((length - time) / .4);
-      tiles.canvas.style.opacity = String(strength);
-      tiles.draw((x, y, level) => {
-        if (!level) return 0;
-        const distance = head - x + 3 * Math.sin(.24 * (y - curve[x]));
-        const crest = Math.exp(-((distance / 9) ** 2));
-        const trail = Math.exp(-(((distance - 14) / 13) ** 2));
-        return level * (1 + .36 * crest - .2 * trail);
-      });
+      phase = progress(time, 0, length, glide);
+      field.paint(phase);
     },
   };
 }
@@ -130,52 +169,19 @@ function title(heading: HTMLElement): StageSequence {
 }
 
 function arc(stage: HTMLElement): StageSequence {
-  /** The rows above the arc hold only faint dots, so they are left to the still. */
-  const tiles = createTiles(stage.parentElement!, media('install.png'), undefined, 44);
   const { ease } = defaults(pathDraw.params) as { ease: string };
-  const DRAW = 2.16;
-  const LENGTH = DRAW + .63;
   const pen = resolveEase(ease);
-  let curve: number[] = [];
-  /** The arc's first and last columns. */
-  let ends: [number, number] = [0, 0];
-  /** Where the head runs from and to. */
-  let path: [number, number] = [0, 0];
-  let last: number | null = null;
+  const field = surface(stage, (cell, t) => {
+    const { u, v } = cell;
+    const delta = t * 1.4 - .2 - u;
+    const centre = .31 + 2.72 * (u - .5) ** 2 + .08 * Math.sin(11 * delta) * clamp(1 - Math.abs(delta) * 4);
+    const tip = clamp(1 - Math.hypot(delta * 6, v - centre) * 6);
+    const wake = clamp(1 - Math.abs(delta - .06) * 8);
+    return Math.max(tip, ridge(cell, centre, .6, 3 * t) * (.31 + .57 * clamp(delta * 12) + .4 * wake));
+  });
   return {
-    stage, name: pathDraw.slug, length: LENGTH, ...drawn(tiles),
-    seek(time) {
-      if (time >= LENGTH) {
-        last = null;
-        return tiles.hide();
-      }
-      if (!tiles.still) return;
-      if (!curve.length) {
-        const { columns, levels } = tiles.still;
-        curve = trace(tiles.still);
-        const bright = curve.map((_, column) => levels.some((level, i) => i % columns === column && level >= 5));
-        ends = [bright.indexOf(true), bright.lastIndexOf(true)];
-      }
-      // A narrow page cuts both ends off, so the head starts and stops at the page's own edges.
-      if (last === null) {
-        tiles.canvas.hidden = false;
-        const cut = Math.max(0, curve.length * (1 - stage.clientWidth / tiles.canvas.clientWidth) / 2);
-        path = [Math.max(ends[0], cut) - 4, Math.min(ends[1], curve.length - cut) + 4];
-      }
-      const head = mix(...path, progress(time, 0, DRAW, pen));
-      tiles.canvas.style.opacity = (1 - progress(time, DRAW, LENGTH - DRAW, even)).toFixed(3);
-      if (head === last) return;
-      // Repaint the moving tip and its short, fading wake.
-      const near = last === null ? undefined : [Math.min(last, head) - 24, Math.max(last, head) + 5] as const;
-      last = head;
-      tiles.draw((column, row, level) => {
-        const behind = head - column;
-        const tip = Math.hypot(behind, row - curve[column]);
-        const lit = column >= ends[0] && column <= ends[1] && tip < 3 ? TOP_LEVEL + 0.5 - tip * 1.5 : 0;
-        const wake = behind > 0 ? Math.sin(behind * .48) * clamp(1 - behind / 20) : 0;
-        return Math.max(level * (mix(DIM, 1, clamp(behind / 3 + .5)) + wake * .28), lit);
-      }, 0.5, near);
-    },
+    stage, name: pathDraw.slug, length: 2.79,
+    seek: time => field.paint(progress(time, 0, 2.16, pen)),
   };
 }
 

@@ -85,16 +85,20 @@ function rail(): Rail | null {
     frame = 0;
     const span = offsets.at(-1) ?? 0;
     root.style.setProperty('--at', (RAIL_REST + (1 - RAIL_REST) * readingProgress(track.scrollLeft, 0, span)).toFixed(4));
-    const current = nearestSnap(offsets, track.scrollLeft);
+    const current = heading ?? nearestSnap(offsets, track.scrollLeft);
     if (current === active) return;
     active = current;
+    cards.forEach((card, i) => card.setAttribute('aria-current', String(i === active)));
     swapText(counter, number(active));
     prev.setAttribute('aria-disabled', String(active === 0));
     next.setAttribute('aria-disabled', String(active === cards.length - 1));
   };
   const measure = () => {
-    const first = cards[0].getBoundingClientRect().left;
-    offsets = cards.map(card => card.getBoundingClientRect().left - first);
+    const middle = track.getBoundingClientRect().left + track.clientWidth / 2;
+    offsets = cards.map(card => {
+      const { left, width } = card.getBoundingClientRect();
+      return clamp(left + width / 2 - middle + track.scrollLeft, 0, track.scrollWidth - track.clientWidth);
+    });
     refresh();
   };
   // While the rail is still travelling, a second press counts on from where it is heading.
@@ -102,9 +106,15 @@ function rail(): Rail | null {
   let resting: ReturnType<typeof setTimeout>;
   let settled = 0;
   let told: (card: number) => void = () => {};
-  const from =() => heading ?? active;
+  const from = () => heading ?? active;
+  const interrupt = () => { heading = null; };
+  track.addEventListener('pointerdown', interrupt, { passive: true });
+  track.addEventListener('wheel', event => { if (event.deltaX) interrupt(); }, { passive: true });
   const go = (index: number) => {
-    heading = clamp(index, 0, cards.length - 1);
+    const to = clamp(index, 0, cards.length - 1);
+    if (Math.abs(track.scrollLeft - offsets[to]) < 1 && heading === null) return;
+    heading = to;
+    refresh();
     track.scrollTo({ left: offsets[heading], behavior: reduced.matches ? 'instant' : 'smooth' });
   };
   next.addEventListener('click', () => go(from() + 1));
@@ -113,6 +123,7 @@ function rail(): Rail | null {
     clearTimeout(resting);
     resting = setTimeout(() => {
       heading = null;
+      refresh();
       if (settled === active) return;
       settled = active;
       told(active);
@@ -120,7 +131,6 @@ function rail(): Rail | null {
     if (!frame) frame = requestAnimationFrame(refresh);
   }, { passive: true });
   track.addEventListener('keydown', event => {
-    if (event.target !== track) return;
     const destinations = { ArrowLeft: from() - 1, ArrowRight: from() + 1, Home: 0, End: cards.length - 1 };
     const index = destinations[event.key as keyof typeof destinations];
     if (index !== undefined) {
@@ -131,7 +141,15 @@ function rail(): Rail | null {
   controls.hidden = false;
   new ResizeObserver(measure).observe(track);
   measure();
-  return { root, cards, current: () => active, onSettle: callback => { told = callback; } };
+  return {
+    root, cards, current: () => active,
+    follow(index) {
+      // Playback drives the rail. Its own scroll events must not cue another film.
+      settled = index;
+      if (heading !== index) go(index);
+    },
+    onSettle: callback => { told = callback; },
+  };
 }
 
 /** The preview rests on its still. A theme chosen sweeps in from whatever is on show. */

@@ -65,6 +65,7 @@ export function filmstrip() {
   let pageEnd = 0;
   let starts: number[] = [];
   let spots: number[] = [];
+  let libraryInset = 0;
   let libraryStarts: number[] = [];
   let libraryExample = 0;
   let section = -1;
@@ -186,7 +187,7 @@ export function filmstrip() {
       if (reduced.matches || (pinned && time < OPENING_SECONDS)) page.jump(spot);
       else page.to(spot);
     }
-    const libraryIndex = activeChapter(libraryStarts, position + 40);
+    const libraryIndex = activeChapter(libraryStarts, position + libraryInset);
     if (libraryIndex !== libraryExample) {
       libraryExample = libraryIndex;
       libraryLinks.forEach((link, i) => {
@@ -234,6 +235,9 @@ export function filmstrip() {
       item.style.setProperty('--from', spots[i].toFixed(5));
       item.style.setProperty('--span', ((spots[i + 1] ?? 1) - spots[i]).toFixed(5));
     });
+    // Match the example nearest the centre of the unobstructed reading area.
+    const inset = parseFloat(getComputedStyle(libraryRows[0]).scrollMarginTop);
+    libraryInset = (innerHeight - dock.offsetHeight + inset) / 2;
     libraryStarts = libraryRows.map(row => at(row));
     refresh();
   };

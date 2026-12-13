@@ -29,18 +29,29 @@ for (const engine of [chromium, webkit]) {
         assert.deepEqual(metrics, [...expected, 'rgb(156, 145, 138)', 'rgb(184, 173, 166)', true]);
         console.log(engine.name(), width, state, ...metrics);
       };
-      // Enter the chapter from above so the lazy player can arm the copper sweep.
+      // Observe animation itself. A reduced or paused matrix keeps a visible resting frame.
       await statement.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - innerHeight - 120, behavior: 'instant' }));
-      await statement.locator('canvas:not([hidden])').waitFor({ state: 'attached' });
+      const frame = () => statement.locator('canvas').evaluate(canvas => canvas.toDataURL());
+      const changed = async expected => {
+        const first = await frame();
+        await page.waitForTimeout(240);
+        assert.equal(first !== await frame(), expected);
+      };
+      await statement.locator('canvas').waitFor({ state: 'visible' });
       await statement.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await page.locator('[data-dock-playing]:not([hidden])', { hasText: 'craft' }).waitFor({ state: 'attached' });
       await check('playing');
+      await changed(true);
       // Keep less than two thirds visible, within the pause range of the chapter player.
       await statement.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top + el.offsetHeight * .42, behavior: 'instant' }));
       await page.locator('[data-dock-playing][hidden]').waitFor({ state: 'attached' });
       await check('paused');
+      await changed(false);
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await statement.locator('canvas').waitFor({ state: 'hidden' });
+      await statement.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await page.waitForFunction(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+      await page.mouse.move(width / 2, height / 3);
+      await changed(false);
       await check('reduced');
       await page.close();
     }

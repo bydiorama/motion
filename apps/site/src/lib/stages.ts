@@ -7,38 +7,25 @@ import { slantWipe } from '../../../../src/primitives/transition/slant-wipe.ts';
 import { rowLag, rowLayout, stripWipe } from '../../../../src/primitives/transition/strip-wipe.ts';
 import { clickAt, cursorClick } from '../../../../src/primitives/ui/cursor-click.ts';
 import { craft, install } from './closing';
-import { media, motionStyles } from './content';
+import { motionStyles } from './content';
 import { loadFilm, mountFilm, type Mounted } from './film';
 import { films, type Rail, type Stagehand } from './films';
 import { reduced } from './motion';
 import { createPlayer, type StageSequence } from './player';
 import { clamp } from './position';
-import { all, bring, context, defaults, DIM, drawn, even, glide, grow, mix, snap, trace, travel, wake } from './stagecraft';
+import { all, bring, context, defaults, DIM, even, glide, grow, mix, snap, travel, wake } from './stagecraft';
 import type { createThemeSweep } from './sweep';
-import { createTiles, levelAt, TOP_LEVEL, type Tiles } from './tiles';
+import { ridge, surface, workbench } from './tiles';
 import { tickOf, tickX, type Tune } from './tune';
 
 /* Workflow: three windows, left to right. Stacked on a phone, each plays as it arrives. */
-interface Window { length: number; name: string; stage: HTMLElement; tiles: Tiles; seek(time: number): void }
+interface Window { length: number; name: string; stage: HTMLElement; seek(time: number): void }
 
 function workflowWindows(root: HTMLElement): Window[] {
   const wells = ['brief', 'review', 'export'].map(kind => root.querySelector<HTMLElement>(`[data-workflow-well=${kind}]`)!);
   const [brief, review, output] = wells;
-  const ground = getComputedStyle(document.documentElement).backgroundColor;
-  const grounds = ['brief', 'review', 'export'].map((name, i) => createTiles(wells[i], media(name + '.png'), ground));
-  const drawnAt = [NaN, NaN, NaN];
-  /** A window's ground waits at the dim steps of its own colour and comes up as its turn starts. */
-  const light = (well: number, time: number) => {
-    const k = progress(time, 0, .66, glide);
-    if (k === drawnAt[well]) return;
-    drawnAt[well] = k;
-    if (k >= 1) grounds[well].hide();
-    else grounds[well].draw((x, y, level) => {
-      const along = x / grounds[well].still!.columns + .18 * y / grounds[well].still!.rows;
-      const front = 1.7 * k - along;
-      return level * mix(.58, 1, clamp(front * 3)) + Math.max(0, 1 - Math.abs(front - .15) * 5);
-    }, mix(.58, 1, k));
-  };
+  const grounds = wells.map(workbench);
+  const light = (well: number, time: number) => grounds[well].paint(progress(time, 0, .96, glide));
 
   const answers = all(brief, '[data-answer]');
   const cursor = brief.querySelector<HTMLElement>('[data-answer-cursor]')!;
@@ -53,7 +40,7 @@ function workflowWindows(root: HTMLElement): Window[] {
 
   return [
     {
-      stage: brief, tiles: grounds[0], name: 'motion wizard', length: 1.92,
+      stage: brief, name: 'motion wizard', length: 1.92,
       seek(time) {
         light(0, time);
         // One press of the arrow key at a time, from the last answer up to the first.
@@ -65,7 +52,7 @@ function workflowWindows(root: HTMLElement): Window[] {
       },
     },
     {
-      stage: review, tiles: grounds[1], name: 'motion preview', length: 2.08,
+      stage: review, name: 'motion preview', length: 2.08,
       seek(time) {
         light(1, time);
         checks.forEach((check, i) => {
@@ -81,7 +68,7 @@ function workflowWindows(root: HTMLElement): Window[] {
       },
     },
     {
-      stage: output, tiles: grounds[2], name: 'motion render', length: 2.05,
+      stage: output, name: 'motion render', length: 2.05,
       seek(time) {
         light(2, time);
         outputs.forEach((file, i) => wake(file, progress(time, .24 + i * .24, .32, snap)));
@@ -102,11 +89,10 @@ function workflow(): StageSequence[] {
   return [
     {
       stage: root, parts: terminals, visible: 1, when: beside, length: starts[2] + windows[2].length,
-      ...drawn(...windows.map(({ tiles }) => tiles)),
       name: time => windows.findLast((_, i) => time >= starts[i])!.name,
       seek: time => windows.forEach(({ seek }, i) => seek(Math.max(0, time - starts[i]))),
     },
-    ...windows.map(({ stage, tiles, name, length, seek }, i) => ({ stage, parts: [terminals[i]], visible: 1, scope: stage.closest('li')!, when: stacked, name, length, seek, ...drawn(tiles) })),
+    ...windows.map(({ stage, name, length, seek }, i) => ({ stage, parts: [terminals[i]], visible: 1, scope: stage.closest('li')!, when: stacked, name, length, seek })),
   ];
 }
 
@@ -136,7 +122,7 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
   let film: Mounted | null = null;
   let still = false;
   return {
-    stage: image.parentElement!, controls: root, scope: root.closest<HTMLElement>('.chapter')!, length: LENGTH,
+    stage: image.parentElement!, controls: root, anytime: true, scope: root.closest<HTMLElement>('.chapter')!, length: LENGTH,
     name: time => time < SWEEP ? 'type/block-reveal' : 'craft-reel',
     async prepare() {
       await sweep.prepare(start, end);
@@ -144,7 +130,8 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
       const reel = await loadFilm('craft-reel');
       const { out: _, ...scene } = reel.scenes.find(({ id }) => id === 'blocks')!;
       host.hidden = false;
-      film = await mountFilm(host, { ...reel, theme: { scheme: 'dark', accent: '#B4C5FF' }, scenes: [{ ...scene, hold: 2 }] });
+      // The full reel's poster time is outside this isolated scene.
+      film = await mountFilm(host, { ...reel, poster: 2.2, scenes: [{ ...scene, hold: 2 }] });
       host.hidden = true;
     },
     ready: () => still && film !== null,
@@ -163,6 +150,12 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
 
 /* Direction: a hold is tuned by hand, then the agent writes a new cut, and the hold stays tuned. */
 function direction({ files, hold }: Tune): StageSequence {
+  const field = workbench(files, 3);
+  files.addEventListener('input', event => {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.type === 'range' && !reduced.matches)
+      field.paint(Number(input.value) / Number(input.max));
+  });
   const name = 'blocks';
   const slider = files.querySelector<HTMLElement>(`[data-hold=${name}] .tune-slider`)!;
   const tuned = files.querySelector<HTMLElement>('[data-tuned-text]')!;
@@ -229,6 +222,7 @@ function direction({ files, hold }: Tune): StageSequence {
         host.style.opacity = String(1 - progress(time, CUT - 0.25, 0.2, even));
       }
       const cut = progress(time, CUT, WRITE, even);
+      field.paint(.58 * dragged + .42 * cut);
       const layout = { mode: 'lead', field: width * 0.08, lag: rowLag(shown.length, 0.04), order: 'down', ease: write };
       shown.forEach(({ lead, now, was }, i) => {
         // The rows run to the right, as the agent writes them.
@@ -247,58 +241,42 @@ function direction({ files, hold }: Tune): StageSequence {
   };
 }
 
-/* Library: each stage plays in its own tiles and ends on its still. */
+/* Library: a tracing point folds the arc, then the slanted edge cuts to its return. */
 function moves(stage: HTMLElement): StageSequence {
-  const url = media('library-moves.png');
-  const tiles = createTiles(stage, url);
-  const next = document.createElement('div');
-  next.className = 'stage-next';
-  next.hidden = true;
-  next.style.backgroundImage = `url('${url}')`;
-  tiles.canvas.after(next);
+  const draw = (cell: Parameters<typeof ridge>[0], t: number) => {
+    const { u, v } = cell;
+    const y = .2 + 1.3 * (u - .75) ** 2 + .08 * Math.sin(u * 6 - 4 * t);
+    const delta = t * 1.15 - .08 - u;
+    const head = clamp(1 - Math.hypot(delta, (v - y) * .6) * 18);
+    return Math.max(head, ridge(cell, y, .49, 5 * t) * (.36 + .64 * clamp(delta * 6 + .5)));
+  };
+  const arc = surface(stage, draw);
+  const next = surface(stage, cell => draw(cell, 1));
+  next.layer.hidden = true;
   const params = { slant: 20, drift: 8, direction: 'left' };
-  /** The bright tile comes to rest at the right edge, and the wipe takes it from there. */
   const RUN = 1.52;
   const WIPE = RUN + .31;
   const CROSS = Number(slantWipe.duration);
   const LENGTH = WIPE + CROSS + .62;
-  let curve: number[] = [];
   return {
-    stage, scope: stage.closest<HTMLElement>('article')!, name: slantWipe.slug, length: LENGTH, ...drawn(tiles),
+    stage, scope: stage.closest<HTMLElement>('article')!, name: slantWipe.slug, length: LENGTH,
     seek(time) {
       const wiping = progress(time, WIPE, CROSS, even);
-      stage.toggleAttribute('data-using', time >= WIPE - 0.1 && time < LENGTH);
-      next.hidden = wiping <= 0 || wiping >= 1;
-      if (wiping >= 1) {
-        slantWipe.clear?.(tiles.canvas);
-        slantWipe.clear?.(next);
-        return tiles.hide();
+      stage.toggleAttribute('data-using', time >= WIPE - .1 && time < LENGTH);
+      next.layer.hidden = wiping <= 0 || wiping >= 1;
+      arc.paint(wiping >= 1 ? 1 : .9 * progress(time, 0, RUN, travel));
+      if (!next.layer.hidden) slantWipe.apply(arc.layer, next.layer, wiping, params, context);
+      else {
+        slantWipe.clear?.(arc.layer);
+        slantWipe.clear?.(next.layer);
       }
-      slantWipe.apply(tiles.canvas, next, wiping, params, context);
-      // The outgoing frame does not change while it is wiped away.
-      if (wiping > 0) return;
-      if (!curve.length) curve = trace(tiles.still!);
-      const head = mix(-4, curve.length - 2, progress(time, 0, RUN, travel));
-      tiles.draw((column, row, level) => {
-        const behind = head - column;
-        const passed = clamp(behind / 3 + 0.5);
-        const near = Math.hypot(behind, row - curve[column]);
-        const wake = behind > 0 ? Math.exp(-behind / 9) * Math.max(0, 1 - Math.abs(row - curve[column]) / 5) : 0;
-        return Math.max(level * (mix(DIM, .6, passed) + .36 * wake), near < 3 ? TOP_LEVEL + .5 - near * 1.5 : 0);
-      }, 0.5);
     },
   };
 }
 
-/** The template's beats and the columns each one's bar covers in the still. */
-const beats: [name: string, from: number, to: number][] = [
-  ['headline', 4, 10], ['stat', 12, 18], ['prompt', 20, 27], ['result', 28, 36], ['context', 38, 41], ['breadth', 43, 51], ['end', 53, 57],
-];
-/** The row the bars stand on. */
-const BASE = 33;
+const beats = ['headline', 'stat', 'prompt', 'result', 'context', 'breadth', 'end'];
 
 function stories(stage: HTMLElement): StageSequence {
-  const tiles = createTiles(stage, media('library-stories.png'));
   const beat = all(stage, 'dl div')[1].querySelector<HTMLElement>('dd > span:last-child')!;
   const span = beat.textContent!;
   // The library's chart: the baseline first, then each bar after the last.
@@ -307,70 +285,59 @@ function stories(stage: HTMLElement): StageSequence {
   const STAGGER = .09;
   const PLAY = 1.94;
   const LENGTH = 4.92;
-  let tops: number[] = [];
-  const owner = (column: number) => beats.findIndex(([, from, to]) => column >= from && column <= to);
+  const peaks = [.27, .38, .32, .53, .42, .72, .55];
+  const heights = peaks.slice();
+  const bars = surface(stage, ({ u, v, row, col }, head, dim) => {
+    const x = (u - .05) * 7 / .9;
+    if (x < 0 || x >= 7) return 0;
+    if (v >= .9) return v < .92 ? .38 : 0;
+    const i = Math.floor(x);
+    if (x - i < .08 || x - i > .92) return 0;
+    const distance = .9 - v;
+    if (distance > heights[i]) return 0;
+    const light = clamp(1 - Math.abs(x - head) * 2);
+    const edge = distance / heights[i];
+    return (.24 + edge * .45 + .07 * Math.sin(row + col)) * mix(1, .63 + light, dim)
+      + .26 * clamp(1 - Math.abs(x - head) * 9) * dim;
+  });
   return {
-    stage, scope: stage.closest<HTMLElement>('article')!, length: LENGTH, ...drawn(tiles),
+    stage, scope: stage.closest<HTMLElement>('article')!, length: LENGTH,
     name: time => time < PLAY ? 'scene/bar-chart' : 'narrative/feature-announcement',
     seek(time) {
       const passing = time >= PLAY && time < LENGTH - .43;
-      const head = mix(beats[0][1], beats[6][2] + 1, progress(time, PLAY, LENGTH - PLAY - .43, even));
-      const current = passing ? beats.findIndex(([, , to]) => head <= to + 1) : -1;
-      const label = current < 0 ? span : beats[current][0];
+      const head = 7 * progress(time, PLAY, LENGTH - PLAY - .43, even);
+      const current = passing ? Math.min(6, Math.floor(head)) : -1;
+      const label = current < 0 ? span : beats[current];
       if (beat.textContent !== label) beat.textContent = label;
-      if (time >= LENGTH) return tiles.hide();
-      const { still } = tiles;
-      if (!still) return;
-      if (!tops.length) tops = beats.map(([, from, to]) => {
-        for (let row = 0; row < BASE; row++) for (let column = from; column <= to; column++) if (levelAt(still, column, row) > 1) return row;
-        return BASE;
-      });
-      const line = progress(time, 0, LINE, grow);
-      const heights = beats.map((_, i) => progress(time, LINE / 2 + i * STAGGER, GROW, grow));
-      // The bars wait a little dimmer for the playhead, and are back to the still as it leaves.
-      const dim = progress(time, PLAY - 0.3, 0.3, even) * (1 - progress(time, LENGTH - .7, .27, even));
-      tiles.draw((column, row, level) => {
-        const bar = owner(column);
-        // The chart waits dim and whole; the move draws it over itself.
-        if (row >= BASE) return level * mix(DIM, 1, clamp(line * still.columns - column + 1));
-        if (bar < 0) return level * mix(DIM, 1, line);
-        const top = mix(BASE, tops[bar], heights[bar]);
-        const rest = row >= top - 0.5 ? level : level * DIM;
-        if (!dim) return rest;
-        const lit = bar === current ? rest + 1.2 : rest * 0.6;
-        const playhead = Math.abs(column + 0.5 - head) < 0.6 ? 5 : 0;
-        return mix(rest, Math.max(lit, playhead), dim);
-      }, mix(0.5, 1, line));
+      peaks.forEach((peak, i) => { heights[i] = peak * mix(.2, 1, progress(time, LINE / 2 + i * STAGGER, GROW, grow)); });
+      const dim = progress(time, PLAY - .3, .3, even) * (1 - progress(time, LENGTH - .7, .27, even));
+      bars.paint(head, dim, time < PLAY);
     },
   };
 }
 
 function styles(stage: HTMLElement): StageSequence[] {
-  const tiles = createTiles(stage, media('library-styles.png'));
+  const rhythm = surface(stage, (cell, phase, strength) => {
+    const x = cell.u * 9;
+    const shift = .16 * Math.sin(phase - x) * strength;
+    const centre = .4 + .27 * Math.cos(x + shift * 3) + shift;
+    return ridge(cell, centre, .72, phase * strength) * (.5 + .46 * Math.cos(3 * x + phase * strength) ** 2);
+  });
   const inputs = [...stage.querySelectorAll<HTMLInputElement>('input')];
   const scope = stage.closest<HTMLElement>('article')!;
   const beatOf = (name: string) => motionStyles.find(style => style.name === name)!.beat;
-  /** A wave of light runs down the columns once a beat. `strength` 0 is the still. */
-  const pulse = (time: number, beat: number, strength: number) => {
-    const rows = tiles.still?.rows ?? 1;
-    tiles.draw((column, row, level) => {
-      const behind = (time / beat) * 1.3 - row / rows - .09 * Math.sin(column * .18);
-      const wave = behind - Math.floor(behind / 1.3) * 1.3;
-      const light = Math.exp(-((wave / 0.28) ** 2)) + Math.exp(-(((wave - 1.3) / 0.12) ** 2));
-      return level * mix(1, 0.5 + 0.75 * light, strength);
-    }, mix(1, 0.7, strength));
-  };
+  const pulse = (time: number, beat: number, strength: number) => rhythm.paint(time / beat * 2 * Math.PI, strength);
   const [first, then] = ['editorial-type', 'dark-showcase'];
   const TURN = 2 * beatOf(first);
   const LENGTH = TURN + beatOf(then) + .65;
   let choice = then;
   const choose = (name: string) => { for (const input of inputs) input.checked = input.value === name; };
   const pace: StageSequence = {
-    stage, scope, manual: true, ...drawn(tiles),
+    stage, scope, manual: true,
     get length() { return Math.max(2, 2 * beatOf(choice)) + 0.4; },
     name: () => choice,
     seek(time) {
-      if (time >= this.length) return tiles.hide();
+      if (time >= this.length) return rhythm.paint(0, 0);
       pulse(time, beatOf(choice), clamp(time / 0.2) * clamp((this.length - time) / 0.4));
     },
   };
@@ -382,22 +349,34 @@ function styles(stage: HTMLElement): StageSequence[] {
     });
   }
   return [{
-    stage, scope, length: LENGTH, ...drawn(tiles),
+    stage, scope, length: LENGTH,
     name: time => time < TURN ? first : then,
     seek(time) {
       choose(time < TURN ? first : then);
-      if (time >= LENGTH) return tiles.hide();
+      if (time >= LENGTH) return rhythm.paint(0, 0);
       if (time < TURN) pulse(time, beatOf(first), clamp((TURN - time) / .22));
       else pulse(time - TURN, beatOf(then), clamp((time - TURN) / .22) * clamp((LENGTH - time) / .65));
     },
   }, pace];
 }
 
-/** The plane's corners in the still, in tiles: its near edge is lower and wider than its far one. */
+/** The plane's corners on a 62 by 37 grid: its near edge is lower and wider than its far one. */
 const plane = { top: 5, bottom: 33, left: [18, 6], right: [52, 57] } as const;
 
 function footage(stage: HTMLElement): StageSequence {
-  const tiles = createTiles(stage, media('library-footage.png'));
+  const field = surface(stage, (cell, turned, filming) => {
+    const { u, v } = cell;
+    const down = (37 * v - plane.top) / (plane.bottom - plane.top);
+    if (down < 0 || down > 1) return 0;
+    const depth = turned * (1 - down);
+    const left = mix(plane.left[1], plane.left[0], depth) / 62;
+    const right = mix(plane.right[1], plane.right[0], depth) / 62;
+    if (u < left || u > right) return 0;
+    const edge = Math.min(u - left, right - u, down, 1 - down);
+    const scan = clamp(1 - Math.abs(down - filming * 1.3 + .15) * 8);
+    const crest = .5 + .2 * Math.cos(7 * u + 3 * filming);
+    return .17 + .53 * ridge(cell, crest, .82, 4 * filming) + .38 * scan + .35 * clamp(1 - edge * 50);
+  });
   const command = stage.querySelector<HTMLElement>('[data-record-command]')!;
   const [result, output] = all(stage, '[data-record-result]');
   const count = result.querySelector<HTMLElement>('[data-record-frames]')!;
@@ -416,7 +395,7 @@ function footage(stage: HTMLElement): StageSequence {
   const FILMING = 1.68;
   const LENGTH = FILM + FILMING + 1.36;
   return {
-    stage, scope: stage.closest<HTMLElement>('article')!, length: LENGTH, ...drawn(tiles),
+    stage, scope: stage.closest<HTMLElement>('article')!, length: LENGTH,
     name: time => time < FILM ? 'motion record' : 'rig/footage-plane',
     seek(time) {
       const letters = Math.round(lines.length * progress(time, 0.1, TYPE - 0.1, even));
@@ -430,21 +409,7 @@ function footage(stage: HTMLElement): StageSequence {
       wake(result, progress(time, FILM - 0.1, 0.2, snap));
       bring(tick, progress(time, FILM + FILMING, 0.2, snap), 0);
       wake(output, progress(time, FILM + FILMING + 0.3, 0.3, snap));
-      if (time >= LENGTH) return tiles.hide();
-      const { still } = tiles;
-      if (!still) return;
-      const turned = progress(time, FILM, FILMING, glide);
-      const shown = mix(0.65, 1, progress(time, 0, 0.5, snap));
-      const { top, bottom, left, right } = plane;
-      tiles.draw((column, row, level) => {
-        const down = clamp((row - top) / (bottom - top));
-        const edges = [mix(left[0], left[1], down), mix(right[0], right[1], down)];
-        const flat = [mix(left[1], edges[0], turned), mix(right[1], edges[1], turned)];
-        const across = (column - flat[0]) / (flat[1] - flat[0]);
-        const from = Math.round(edges[0] + across * (edges[1] - edges[0]));
-        const scan = Math.max(0, 1 - Math.abs(down - filming * 1.3 + .15) * 7);
-        return turned < 1 ? levelAt(still, from, row) * mix(.55, 1, turned) * shown * (1 + scan * .42) : level;
-      }, turned);
+      field.paint(progress(time, FILM, FILMING, glide), filming);
     },
   };
 }

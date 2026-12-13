@@ -12,7 +12,8 @@ import { showing } from './sequence';
 export interface Rail {
   root: HTMLElement;
   cards: readonly HTMLElement[];
-  /** The card at the rail's leading edge. */
+  follow(index: number): void;
+  /** The selected card, including a paused film. */
   current(): number;
   /** Calls back once the rail has come to rest on another card. */
   onSettle(callback: (card: number) => void): void;
@@ -88,17 +89,11 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
   const clips = [...rail.root.querySelectorAll<HTMLElement>('[data-clip]')].map(clip);
   const starter = rail.root.querySelector<HTMLElement>('[data-starter]')!;
 
-  /* The section arrives: the cards in view play once, from the left. */
+  /* The section arrives: track each successive clip until the visitor takes over. */
   const dock = document.querySelector<HTMLElement>('[data-dock]');
   const reel = createReel(clips, {
     front: () => clips[rail.current()],
-    across: () => {
-      const sides = rail.root.getBoundingClientRect();
-      return clips.filter(({ frame }) => {
-        const { left, right, width } = frame.getBoundingClientRect();
-        return showing({ top: left - sides.left, bottom: right - sides.left }, sides.width) >= .6 * width;
-      });
-    },
+    across: () => clips.slice(rail.current()),
     // Less than it takes to start: the cards rise a little as they come in, and a reader moves a little.
     stays: () => {
       const { top, bottom, height } = clips[0].frame.getBoundingClientRect();
@@ -109,6 +104,7 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
     time: () => performance.now() / 1000,
     onChange: moving => clips.forEach(({ button, name }, i) => {
       const plays = clips[i] === moving;
+      if (plays) rail.follow(i);
       button.toggleAttribute('data-playing', plays);
       button.setAttribute('aria-label', (plays ? 'Pause ' : 'Play ') + name);
     }),
@@ -183,15 +179,14 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
     next.className = 'starter__film';
     next.setAttribute('aria-hidden', 'true');
     next.style.opacity = '0';
-    // It covers the thumbnail just as its still does.
+    // Show the whole frame, including portrait compositions.
     const [wide, tall] = file.size ?? [1920, 1080];
-    const scale = Math.max(thumb.clientWidth / wide, thumb.clientHeight / tall);
+    const scale = Math.min(thumb.clientWidth / wide, thumb.clientHeight / tall);
     next.style.width = `${wide * scale}px`;
     next.style.left = `${(thumb.clientWidth - wide * scale) / 2}px`;
-    next.style.top = `${(thumb.clientHeight - tall * scale) * (tall > wide ? 0.3 : 0.5)}px`;
+    next.style.top = `${(thumb.clientHeight - tall * scale) / 2}px`;
     thumb.append(next);
-    // The thumbnails show the films in the dark.
-    const mounted = await mountFilm(next, { ...file, theme: { ...file.theme, scheme: 'dark' } });
+    const mounted = await mountFilm(next, file);
     if (wanted !== turn) {
       mounted.destroy();
       next.remove();
@@ -225,10 +220,12 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
     });
   };
   clips.forEach((each, i) => {
-    // One that was paused waits for its button.
-    pointed(rail.cards[i], () => { if (held !== each) turnTo(each); });
     each.button.hidden = false;
-    each.button.addEventListener('click', () => reel.plays(each) ? pause(each) : play(each));
+    each.frame.addEventListener('click', () => {
+      if (reel.plays(each)) return pause(each);
+      rail.follow(i);
+      play(each);
+    });
   });
   for (const link of starter.querySelectorAll<HTMLElement>('[data-starter-film]')) {
     let soon: ReturnType<typeof setTimeout>;
@@ -251,7 +248,8 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
   });
   let introduced = false;
   rail.onSettle(card => {
-    if (reduced.matches) return;
+    wanted = null;
+    if (reduced.matches) return clear();
     if (clips[card]) return turnTo(clips[card]);
     stagehand.drop(clipRun);
     if (introduced) return;

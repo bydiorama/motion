@@ -24,9 +24,9 @@
 .intro-stage button:not([aria-pressed='true']):hover, .intro-actions a:not(.pill):hover, .intro-transport a:hover { color: var(--accent); }
 .intro-stage button:active { opacity: .7; }
 .intro-field { position: absolute; inset: 0 -1px; overflow: hidden; z-index: -1; }
-.intro-field canvas { display: block; image-rendering: pixelated; max-width: none; }
+.intro-field canvas, .matrix-surface canvas { display: block; image-rendering: pixelated; max-width: none; }
 /* A stationary screen over one colour sample per cell. It never needs a new mask. */
-.intro-field::after {
+.intro-field::after, .matrix-surface::after {
   content: ''; position: absolute; inset: 0;
   background: linear-gradient(to right, transparent calc(100% - 1px), #0c0d1077 0),
     linear-gradient(transparent calc(100% - 1px), #0c0d1077 0);

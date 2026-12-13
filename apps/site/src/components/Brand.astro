@@ -17,11 +17,10 @@ const start = options.find(({ file }) => file === 'page-theme.png')!;
   <div class="theme-switcher" data-theme-preview>
     <figure class="theme-preview">
       <div class="theme-preview__image">
-        <!-- The approved still is caught between two themes: it stands in wherever nothing can sweep. -->
-        <img src={media('theme-transition.png')} width="1552" height="918" alt="Brand. Product. Motion." loading="lazy" decoding="async" data-theme-image data-theme-start={media(start.file)} />
+        <img src={media(options[selected].file)} width="1920" height="1080" alt="Brand. Product. Motion." loading="lazy" decoding="async" data-theme-image data-theme-start={media(start.file)} />
       </div>
       <figcaption>
-        <span>craft-reel <b>00:10.00</b></span>
+        <span>craft-reel <b>00:11.17</b></span>
         <span class="theme-preview__turn"><span class="theme-preview__from" data-theme-from>{start.caption}</span> → <span data-theme-to>{options[selected].caption}</span></span>
       </figcaption>
     </figure>

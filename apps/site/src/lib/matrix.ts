@@ -14,11 +14,30 @@ const inks = [
   [12, 13, 16], [17, 19, 40], [24, 28, 79], [34, 45, 154],
   [52, 73, 226], [91, 119, 251], [163, 184, 255], [238, 246, 255],
 ];
-const palette = new Uint8ClampedArray(256 * 3);
+// Use the browser's own channel order to pack RGBA once. One write per cell, even on a fast scrub.
+const rgba = new Uint8ClampedArray(256 * 4);
+export const palette = new Uint32Array(rgba.buffer);
 for (let i = 0; i < 256; i++) {
   const level = i / 255 * (inks.length - 1);
   const a = Math.min(inks.length - 2, Math.floor(level));
-  for (let k = 0; k < 3; k++) palette[i * 3 + k] = mix(inks[a][k], inks[a + 1][k], level - a);
+  for (let k = 0; k < 3; k++) rgba[i * 4 + k] = mix(inks[a][k], inks[a + 1][k], level - a);
+  rgba[i * 4 + 3] = 255;
+}
+
+export const cellPitch = (height: number, phone: boolean) => Math.max(phone ? 5 : 8, Math.round(height / 128));
+
+/** Signed distance from the crest controls the sheet, its bright rim and the returning face. */
+export function lightFold(x: number, y: number, d: number, phase: number, row: number, col: number,
+  wave: number, fold: number) {
+  const face = .5 + .5 * sin(3 * x + y - phase);
+  const sheet = clamp(1 - abs(d) * (1.84 + .43 * fold));
+  const rim = clamp(1 - abs(d - .13 * wave) * 7);
+  const back = clamp(1 - abs(d + .265 - .18 * fold) * 5);
+  const weave = sin(36 * x + 13 * y + wave * 4 + phase);
+  const ribs = .5 + .5 * cos(39 * d - phase * 2 + fold * 3);
+  const glint = .07 * ((row + col) % 2 - .5);
+  return sheet * (.48 + .21 * face + .21 * ribs * weave + glint)
+    + .46 * rim * rim * (.24 + .76 * face) + .31 * back * (.65 + .35 * weave);
 }
 
 interface Layout {
@@ -32,6 +51,7 @@ interface Layout {
 export function ribbon(image: Pick<ImageData, 'width' | 'height' | 'data'>, layout: Layout, time: number, idle: number, replay: number) {
   const { phone, textTop, preview: box } = layout;
   const { width, height, data } = image;
+  const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height);
   const unfold = beat(time, .16, 1.8);
   const curl = beat(time, 2.26, 3.91);
   const open = beat(time, 4.27, 5.79);
@@ -74,15 +94,7 @@ export function ribbon(image: Pick<ImageData, 'width' | 'height' | 'data'>, layo
         const wave = sin(4 * x + 2 * y - phase * 1.6);
         const fold = cos(4 * y - 2 * x + phase * .94);
         const d = r - 1 + .094 * wave + .07 * fold;
-        const face = .5 + .5 * sin(3 * x + y - phase);
-        const sheet = clamp(1 - abs(d) * (1.84 + .43 * fold));
-        const rim = clamp(1 - abs(d - .13 * wave) * 7);
-        const back = clamp(1 - abs(d + .265 - .18 * fold) * 5);
-        const weave = sin(36 * x + 13 * y + wave * 4 + phase);
-        const ribs = .5 + .5 * cos(39 * d - phase * 2 + fold * 3);
-        const glint = .07 * ((row + col) % 2 - .5);
-        value = sheet * (.48 + .21 * face + .21 * ribs * weave + glint)
-          + .46 * rim * rim * (.24 + .76 * face) + .31 * back * (.65 + .35 * weave);
+        value = lightFold(x, y, d, phase, row, col, wave, fold);
         const quiet = phone ? above : beat(u, .535, .67);
         const text = beat(abs(v - .43), .08, .23);
         const clear = mix(mix(quiet, text, unfold), beat(u, .5, .82), curl);
@@ -90,12 +102,7 @@ export function ribbon(image: Pick<ImageData, 'width' | 'height' | 'data'>, layo
         if (protect) value *= 1 - protect * (1 - beat(abs(u - .5), .37, .5));
         if (shrink) value *= mix(1, beat(Math.min(u, 1 - u, v, 1 - v), 0, .08), beat(shrink, 0, .22));
       }
-      const ink = Math.round(255 * clamp(value)) * 3;
-      const i = 4 * (row * width + col);
-      data[i] = palette[ink];
-      data[i + 1] = palette[ink + 1];
-      data[i + 2] = palette[ink + 2];
-      data[i + 3] = 255;
+      pixels[row * width + col] = palette[Math.round(255 * clamp(value))];
     }
   }
 }
@@ -152,7 +159,7 @@ export function createMatrix(field: HTMLElement, toggle: HTMLButtonElement) {
       }
       const stage = field.getBoundingClientRect();
       const cut = screen.getBoundingClientRect();
-      const pitch = Math.max(phone ? 5 : 8, Math.round(stage.height / 128));
+      const pitch = cellPitch(stage.height, phone);
       canvas.width = Math.ceil(stage.width / pitch);
       canvas.height = Math.ceil(stage.height / pitch);
       const w = canvas.width * pitch;

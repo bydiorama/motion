@@ -6,8 +6,6 @@ export const threshold = (column: number, row: number) => BAYER[(row & 3) * 4 + 
 
 /** Cells the band moves left for each row down. */
 export const SLOPE = 0.292;
-/** A tile's edge as a share of its cell. */
-export const TILE = 5 / 7;
 /** How far from the band's centre the old and new grounds mix, in cells. */
 export const MIX = 9;
 /** How far from the centre a tile can still be lit, in cells. */
@@ -16,7 +14,7 @@ export const REACH = 13;
 /** Whether the new ground has reached a cell, `distance` cells right of the band's centre. */
 export const arrived = (distance: number, at: number) => at < 0.5 + distance / (MIX * 2);
 
-/** The level of the tile on a cell: 0 is none, 1 to 4 are the stylesheet's `--band-1` to `--band-4`. */
+/** The level of the tile on a cell: 0 is none, 1 to 4 light the crest. */
 export function tileLevel(distance: number, at: number) {
   const glow = 0.8 * Math.exp(-((distance / 7.5) ** 2));
   if (at >= glow) return 0;

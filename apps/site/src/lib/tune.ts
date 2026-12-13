@@ -43,11 +43,14 @@ export function createTune(): Tune | null {
   /** The file lists only what differs from the film. */
   const write = () => {
     const example = JSON.parse(copy.dataset.copy!);
+    const scheme = schemes.find(({ checked }) => checked)!.value;
+    const accent = scheme === 'light' ? '#2440F0' : files.dataset.accent!;
+    files.querySelector<HTMLElement>('.swatch-demo')!.style.backgroundColor = accent;
+    files.querySelector('.accent-chip code')!.textContent = accent;
     const changed = [...holds].filter(([, { input, film }]) => Number(input.value) !== film);
     example.set = {
       ...Object.fromEntries(changed.map(([name, { input }]) => [`scenes.${name}.hold`, Number(holdAt(Number(input.value)))])),
-      'theme.scheme': schemes.find(({ checked }) => checked)!.value,
-      'theme.accent': example.set['theme.accent'],
+      ...(scheme !== files.dataset.scheme ? { 'theme.scheme': scheme, 'theme.accent': accent } : {}),
     };
     copy.dataset.copy = JSON.stringify(example, null, 2);
     count.textContent = counted(Object.keys(example.set).length);
