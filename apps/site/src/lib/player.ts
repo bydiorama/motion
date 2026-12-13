@@ -6,8 +6,8 @@ export interface StageSequence extends Sequence {
   stage: HTMLElement;
   /** What moves, when that is several things side by side: they count as one. The stage unless given. */
   parts?: readonly HTMLElement[];
-  /** Where its controls are. Using one hands the stage to the visitor. The stage itself unless given. */
-  controls?: HTMLElement;
+  /** Where its controls are. Using one hands the stage to the visitor. The stage itself unless given, and nowhere if null. */
+  controls?: HTMLElement | null;
   /** What has to leave the screen before it plays again. The stage's chapter unless given. */
   scope?: HTMLElement;
   /** Loads what it needs, once its stage is a screen and a half away. */
@@ -87,7 +87,7 @@ export function createPlayer(sequences: readonly StageSequence[]) {
         lookSoon();
       }
     };
-    if (!sequences[i].manual) for (const type of ['pointerdown', 'focusin', 'input']) controls.addEventListener(type, take);
+    if (controls && !sequences[i].manual) for (const type of ['pointerdown', 'focusin', 'input']) controls.addEventListener(type, take);
   });
   addEventListener('scroll', lookSoon, { passive: true });
   addEventListener('resize', measure, { passive: true });
@@ -105,6 +105,9 @@ export function createPlayer(sequences: readonly StageSequence[]) {
       look();
       return asked;
     },
+    /** Puts one back to rest, because something else takes its place. */
+    drop: (sequence: StageSequence) => director.drop(sequences.indexOf(sequence)),
+    plays: (sequence: StageSequence) => director.phase(sequences.indexOf(sequence)) === 'playing',
   };
 }
 export type Player = ReturnType<typeof createPlayer>;

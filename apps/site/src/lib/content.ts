@@ -50,10 +50,11 @@ export const starterFilms = [
   ['craft-reel', 'Move catalogue', '16:9', 'craft'],
 ] as const;
 
+/** Each clip ends on its still. */
 export const studioFilms = [
-  { title: 'Website showreel', label: 'Sir Edmund Hillary', still: 'hillary.jpg', alt: 'Climbers on a snowy face beneath “A legacy of discovery & adventure”.', width: 1080, height: 1350, ratio: '4:5' },
-  { title: 'Festival identity film', label: 'Bratislava Jazz Days', still: 'jazz-days.jpg', alt: 'Pink festival posters and a portrait in a Bratislava Jazz Days collage.', width: 1080, height: 1920, ratio: '9:16' },
-  { title: 'Product walkthrough', label: 'Diorama UI chat', still: 'agentic-ui.jpg', alt: 'A dark chat interface showing a plan and draft launch post.', width: 1080, height: 1350, ratio: '4:5' },
+  { title: 'Website showreel', label: 'Sir Edmund Hillary', still: 'hillary.jpg', clip: 'hillary.mp4',alt: 'Climbers on a snowy face beneath “A legacy of discovery & adventure”.', width: 1080, height: 1350, ratio: '4:5' },
+  { title: 'Festival identity film', label: 'Bratislava Jazz Days', still: 'jazz-days.jpg', clip: 'jazz-days.mp4',alt: 'Pink festival posters and a portrait in a Bratislava Jazz Days collage.', width: 1080, height: 1920, ratio: '9:16' },
+  { title: 'Product walkthrough', label: 'Diorama UI chat', still: 'agentic-ui.jpg', clip: 'agentic-ui.mp4',alt: 'A dark chat interface showing a plan and draft launch post.', width: 1080, height: 1350, ratio: '4:5' },
 ] as const;
 
 /** `lead` is the setting that tells a theme apart: the one lit in the panel, and the only one a phone lists. */

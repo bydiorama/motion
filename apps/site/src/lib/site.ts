@@ -2,8 +2,10 @@ import { media, number } from './content';
 import { filmstrip } from './filmstrip';
 import { arrive, reduced, reveals, swapText } from './motion';
 import { clamp, nearestSnap, readingProgress } from './position';
-import type { ThemePreview } from './stages';
+import type { Rail } from './films';
+import type { startStages, ThemePreview } from './stages';
 import { createThemeSweep } from './sweep';
+import { createTune } from './tune';
 
 const mobile = matchMedia('(max-width: 800px)');
 
@@ -44,14 +46,17 @@ function navigation() {
   });
 }
 
-function rail() {
+/** Where the rail's playhead rests on the first card. */
+const RAIL_REST = 0.106;
+
+function rail(): Rail | null {
   const root = document.querySelector<HTMLElement>('[data-rail]');
   const track = root?.querySelector<HTMLElement>('[data-rail-track]');
   const prev = root?.querySelector<HTMLButtonElement>('[data-rail-prev]');
   const next = root?.querySelector<HTMLButtonElement>('[data-rail-next]');
   const counter = root?.querySelector<HTMLElement>('[data-rail-number]');
   const controls = root?.querySelector<HTMLElement>('[data-rail-controls]');
-  if (!root || !track || !prev || !next || !counter || !controls) return;
+  if (!root || !track || !prev || !next || !counter || !controls) return null;
   const cards = [...track.querySelectorAll<HTMLElement>('[data-rail-card]')];
   let offsets: number[] = [];
   let active = -1;
@@ -60,7 +65,7 @@ function rail() {
   const refresh = () => {
     frame = 0;
     const span = offsets.at(-1) ?? 0;
-    root.style.setProperty('--at', readingProgress(track.scrollLeft, 0, span).toFixed(4));
+    root.style.setProperty('--at', (RAIL_REST + (1 - RAIL_REST) * readingProgress(track.scrollLeft, 0, span)).toFixed(4));
     const current = nearestSnap(offsets, track.scrollLeft);
     if (current === active) return;
     active = current;
@@ -76,7 +81,9 @@ function rail() {
   // While the rail is still travelling, a second press counts on from where it is heading.
   let heading: number | null = null;
   let resting: ReturnType<typeof setTimeout>;
-  const from = () => heading ?? active;
+  let settled = 0;
+  let told: (card: number) => void = () => {};
+  const from =() => heading ?? active;
   const go = (index: number) => {
     heading = clamp(index, 0, cards.length - 1);
     track.scrollTo({ left: offsets[heading], behavior: reduced.matches ? 'instant' : 'smooth' });
@@ -85,7 +92,12 @@ function rail() {
   prev.addEventListener('click', () => go(from() - 1));
   track.addEventListener('scroll', () => {
     clearTimeout(resting);
-    resting = setTimeout(() => { heading = null; }, 120);
+    resting = setTimeout(() => {
+      heading = null;
+      if (settled === active) return;
+      settled = active;
+      told(active);
+    }, 120);
     if (!frame) frame = requestAnimationFrame(refresh);
   }, { passive: true });
   track.addEventListener('keydown', event => {
@@ -100,6 +112,7 @@ function rail() {
   controls.hidden = false;
   new ResizeObserver(measure).observe(track);
   measure();
+  return { root, cards, current: () => active, onSettle: callback => { told = callback; } };
 }
 
 /** The preview rests on its still. A theme chosen sweeps in from whatever is on show. */
@@ -130,13 +143,13 @@ function themePreview(): ThemePreview | null {
 }
 
 /** The sequences, and the library code they share, load once Films is half a screen away. */
-function stages(theme: ThemePreview | null) {
+function stages(parts: Parameters<typeof startStages>[0]) {
   const films = document.getElementById('films');
   if (!films) return;
   const nearing = new IntersectionObserver(([{ isIntersecting, boundingClientRect }]) => {
     if (!isIntersecting && boundingClientRect.top > 0) return;
     nearing.disconnect();
-    import('./stages').then(({ startStages }) => startStages(theme));
+    import('./stages').then(({ startStages }) => startStages(parts));
   }, { rootMargin: '50% 0px' });
   nearing.observe(films);
 }
@@ -165,8 +178,7 @@ function copyActions() {
 }
 
 navigation();
-rail();
 filmstrip();
-stages(themePreview());
+stages({ rail: rail(), theme: themePreview(), tune: createTune() });
 copyActions();
 reveals();

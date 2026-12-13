@@ -4,13 +4,17 @@
  */
 import { progress, resolveEase } from '../../../../src/core/ease.ts';
 import { slantWipe } from '../../../../src/primitives/transition/slant-wipe.ts';
+import { rowLag, rowLayout, stripWipe } from '../../../../src/primitives/transition/strip-wipe.ts';
+import { clickAt, cursorClick } from '../../../../src/primitives/ui/cursor-click.ts';
 import { media, motionStyles } from './content';
 import { loadFilm, mountFilm, type Mounted } from './film';
+import { films, type Rail, type Stagehand } from './films';
 import { reduced } from './motion';
 import { createPlayer, type StageSequence } from './player';
 import { clamp } from './position';
 import type { createThemeSweep } from './sweep';
 import { createTiles, levelAt, TOP_LEVEL, type Tiles } from './tiles';
+import { tickOf, tickX, type Tune } from './tune';
 
 const snap = resolveEase('snap.out');
 const glide = resolveEase('cubic.inOut');
@@ -18,6 +22,8 @@ const travel = resolveEase('sine.inOut');
 const grow = resolveEase('quint.out');
 const even = resolveEase('linear');
 const mix = (from: number, to: number, k: number) => from + (to - from) * k;
+/** The library's moves read their curves from the film they are in. Here that is the page. */
+const context = { ease: resolveEase } as unknown as Parameters<typeof slantWipe.apply>[4];
 
 const all = (root: ParentNode, selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
 /** Brings an element in by `k`, rising a few px. At 1 it is back to its own styles. */
@@ -175,6 +181,92 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
   };
 }
 
+/* Direction: a hold is tuned by hand, then the agent writes a new cut, and the hold stays tuned. */
+function direction({ files, hold }: Tune): StageSequence {
+  const name = 'blocks';
+  const slider = files.querySelector<HTMLElement>(`[data-hold=${name}] .tune-slider`)!;
+  const tuned = files.querySelector<HTMLElement>('[data-tuned-text]')!;
+  const host = document.createElement('div');
+  host.className = 'stage-cursor';
+  host.setAttribute('aria-hidden', 'true');
+  host.hidden = true;
+  files.append(host);
+  const lines = all(files, '.code-row').map(row => {
+    const lead = document.createElement('span');
+    lead.className = 'code-row__lead';
+    lead.hidden = true;
+    row.append(lead);
+    return { row, lead, now: row.querySelector<HTMLElement>('.code-row__now')!, was: row.querySelector<HTMLElement>('.code-row__was')! };
+  });
+
+  const params = Object.fromEntries(Object.entries(cursorClick.params).map(([key, spec]) => [key, spec.default]));
+  // The button goes down, drags, and comes up with the move's own ring.
+  const DOWN = clickAt(params);
+  const DRAG = 0.8;
+  const RISE = cursorClick.duration({}, params, context) - DOWN;
+  const CUT = DOWN + DRAG + RISE + 0.3;
+  const WRITE = 1.6;
+  const LENGTH = CUT + WRITE + 0.3;
+  const [film, final] = [tickOf(0.8), tickOf(1.2)];
+  const drag = resolveEase([0.45, 0, 0.15, 1]);
+  const write = resolveEase('quart.inOut');
+
+  let cursor: ReturnType<typeof cursorClick.build> | null = null;
+  let reach = 0;
+  let shown: typeof lines = [];
+  let width = 0;
+  new ResizeObserver(() => { cursor = null; }).observe(files);
+  /** Where the handle is, and the lines this width shows. */
+  const lay = () => {
+    const box = files.getBoundingClientRect();
+    const ruler = slider.getBoundingClientRect();
+    const unit = ruler.width / 257;
+    const x = ruler.left - box.left + tickX(film) * unit;
+    const y = ruler.top - box.top + ruler.height / 2;
+    reach = (tickX(final) - tickX(film)) * unit;
+    host.replaceChildren();
+    const size = [box.width, box.height] as const;
+    const at = { to_x: (x / size[0]) * 100, to_y: (y / size[1]) * 100 };
+    cursor = cursorClick.build(host, {}, {
+      ...params, ...at, from_x: at.to_x + 0.16 * (100 - at.to_x), from_y: Math.min(96, at.to_y + (150 / size[1]) * 100), size: (24 / size[0]) * 100,
+    }, { ...context, size: [...size] });
+    shown = lines.filter(({ row }) => row.offsetParent);
+    width = shown[0].now.clientWidth;
+  };
+
+  return {
+    stage: files, length: LENGTH,
+    name: time => time < CUT ? cursorClick.slug : stripWipe.slug,
+    seek(time) {
+      if (!cursor) lay();
+      const dragged = progress(time, DOWN, DRAG, drag);
+      hold(name, Math.round(mix(film, final, dragged)));
+      bring(tuned, progress(time, DOWN + DRAG * 0.6, 0.25, snap), 0);
+      host.hidden = time <= 0 || time >= CUT;
+      if (!host.hidden) {
+        cursor!.seek(time < DOWN ? time : Math.max(DOWN, time - DRAG));
+        host.style.transform = `translateX(${(dragged * reach).toFixed(2)}px)`;
+        host.style.opacity = String(1 - progress(time, CUT - 0.25, 0.2, even));
+      }
+      const cut = progress(time, CUT, WRITE, even);
+      const layout = { mode: 'lead', field: width * 0.08, lag: rowLag(shown.length, 0.04), order: 'down', ease: write };
+      shown.forEach(({ lead, now, was }, i) => {
+        // The rows run to the right, as the agent writes them.
+        const { field: [from, to], shown: open } = rowLayout(cut, i, shown.length, width, layout);
+        const done = cut >= 1;
+        const written = open ? open[1] - open[0] : 0;
+        was.hidden = done;
+        lead.hidden = done || to <= 0 || from >= width || cut <= 0;
+        now.style.clipPath = done ? '' : `inset(0 ${(width - written).toFixed(1)}px 0 0)`;
+        was.style.clipPath = `inset(0 0 0 ${Math.min(width, width - from).toFixed(1)}px)`;
+        if (lead.hidden) return;
+        lead.style.transform = `translateX(${(width - Math.min(width, to)).toFixed(1)}px)`;
+        lead.style.width = `${(Math.min(width, to) - Math.max(0, from)).toFixed(1)}px`;
+      });
+    },
+  };
+}
+
 /* Library: each stage plays in its own tiles and ends on its still. */
 function moves(stage: HTMLElement): StageSequence {
   const url = media('library-moves.png');
@@ -185,7 +277,6 @@ function moves(stage: HTMLElement): StageSequence {
   next.style.backgroundImage = `url('${url}')`;
   tiles.canvas.after(next);
   const params = { slant: 20, drift: 8, direction: 'left' };
-  const context = { ease: resolveEase } as unknown as Parameters<typeof slantWipe.apply>[4];
   /** The bright tile comes to rest at the right edge, and the wipe takes it from there. */
   const RUN = 1.7;
   const WIPE = 1.75;
@@ -400,6 +491,16 @@ function library(): StageSequence[] {
 
 let player: ReturnType<typeof createPlayer> | undefined;
 
-export function startStages(theme: ThemePreview | null) {
-  player = createPlayer([...(theme ? [brand(theme)] : []), ...workflow(), ...library()]);
+/** The page's working parts, each null where its markup is missing. */
+interface Parts { rail: Rail | null; theme: ThemePreview | null; tune: Tune | null }
+
+export function startStages({ rail, theme, tune }: Parts) {
+  const stagehand: Stagehand = {
+    ask: sequence => player!.ask(sequence),
+    drop: sequence => player!.drop(sequence),
+    plays: sequence => player!.plays(sequence),
+  };
+  player = createPlayer([
+    ...(rail ? films(rail, stagehand) : []), ...(theme ? [brand(theme)] : []), ...workflow(), ...(tune ? [direction(tune)] : []), ...library(),
+  ]);
 }

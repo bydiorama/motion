@@ -26,8 +26,12 @@ export interface Sequence {
   ready?(): boolean;
   /** Only ever plays when the visitor asks for it. */
   manual?: boolean;
+  /** Waiting looks the same as resting, so it may get ready while its stage is on screen. */
+  anytime?: boolean;
   /** For media that keeps its own time: started and stopped here, and read instead of counted. */
   clock?: { run(on: boolean): void; now(): number };
+  /** Called when its turn is over for good: it left the screen, or something else took its place. */
+  rest?(): void;
 }
 
 export type Phase = 'rest' | 'armed' | 'playing' | 'paused' | 'done';
@@ -71,8 +75,15 @@ export function createDirector(sequences: readonly Sequence[], onName: (name: st
   };
   const settle = (item: Item, phase: Phase = 'done') => {
     const moving = item.phase !== 'rest' && item.phase !== 'done';
+    const over = phase === 'rest' && item.phase !== 'rest';
     halt(item, phase);
     if (moving) draw(item, item.sequence.length);
+    if (over) item.sequence.rest?.();
+  };
+  const arm = (item: Item) => {
+    if (item.sequence.ready?.() === false) return;
+    item.phase = 'armed';
+    draw(item, 0);
   };
   const run = (item: Item) => {
     if (playing === item) return;
@@ -97,6 +108,7 @@ export function createDirector(sequences: readonly Sequence[], onName: (name: st
         if (off || (reduced && !item.asked)) return settle(item, 'rest');
         if (!gone) {
           item.seen = true;
+          if (sequence.anytime && item.phase === 'rest' && !item.used && !item.taken) arm(item);
           return;
         }
         // Scrolled past, played or not: that was this visit's turn.
@@ -106,9 +118,7 @@ export function createDirector(sequences: readonly Sequence[], onName: (name: st
         if (item.asked || item.taken || item.used || reduced || sequence.manual) return settle(item, 'rest');
         if (item.phase === 'armed') return;
         settle(item, 'rest');
-        if (sequence.ready?.() === false) return;
-        item.phase = 'armed';
-        draw(item, 0);
+        arm(item);
       });
 
       // One at a time. The one playing keeps its turn while enough of it shows; then it goes to
@@ -150,6 +160,14 @@ export function createDirector(sequences: readonly Sequence[], onName: (name: st
       const item = items[index];
       item.taken = true;
       settle(item, item.phase === 'rest' ? 'rest' : 'done');
+      if (!playing) tell(null);
+    },
+
+    /** Something else takes its place: back to rest, and not again this visit. */
+    drop(index: number) {
+      const item = items[index];
+      settle(item, 'rest');
+      item.used = true;
       if (!playing) tell(null);
     },
 
