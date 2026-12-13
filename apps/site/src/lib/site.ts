@@ -1,6 +1,7 @@
 import { media, number } from './content';
 import { filmstrip } from './filmstrip';
 import { arrive, reduced, reveals, swapText } from './motion';
+import { onNearing } from './nearing';
 import { clamp, nearestSnap, readingProgress } from './position';
 import type { Rail } from './films';
 import type { startStages, ThemePreview } from './stages';
@@ -163,13 +164,7 @@ function themePreview(): ThemePreview | null {
 /** The sequences, and the library code they share, load once Films is half a screen away. */
 function stages(parts: Parameters<typeof startStages>[0]) {
   const films = document.getElementById('films');
-  if (!films) return;
-  const nearing = new IntersectionObserver(([{ isIntersecting, boundingClientRect }]) => {
-    if (!isIntersecting && boundingClientRect.top > 0) return;
-    nearing.disconnect();
-    import('./stages').then(({ startStages }) => startStages(parts));
-  }, { rootMargin: '50% 0px' });
-  nearing.observe(films);
+  if (films) onNearing(films, () => { import('./stages').then(({ startStages }) => startStages(parts)); });
 }
 
 function copyActions() {
