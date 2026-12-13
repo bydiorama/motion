@@ -79,7 +79,8 @@ code, .mono { font-family: var(--film-mono); }
 /* Motion. One set of Diorama UI durations and curves; movement is transform and opacity alone. */
 [data-rail-number], [data-copy-label] { display: inline-block; }
 @media screen and (prefers-reduced-motion: no-preference) {
-  [data-filmstrip='ready'] { scroll-behavior: smooth; }
+  /* Not on the way to the section a visit opens at: that is there at once. */
+  [data-filmstrip='ready']:not([data-landing]) { scroll-behavior: smooth; }
   :focus-visible { animation: focus-ring var(--ui-motion-micro); }
   /* Each group's cells rise in once as it arrives, half a fast step apart. */
   [data-reveal='wait'] > * { opacity: 0; transform: translateY(12px); }
@@ -306,7 +307,8 @@ code, .mono { font-family: var(--film-mono); }
   pointer-events: none;
 }
 :root:has([data-pinned='true']) .site-header { position: sticky; top: 0; pointer-events: auto; }
-[data-pinned='true'] { position: relative; z-index: 0; margin-bottom: calc(-1 * var(--pin-overlap)); scroll-margin-top: var(--nav-height); }
+[data-pinned='true'] { position: relative; z-index: 0; margin-bottom: calc(-1 * var(--pin-overlap)); }
+[data-pinned='true'], [data-pinned='true'] .intro-end { scroll-margin-top: var(--nav-height); }
 [data-pinned='true']::after { content: ''; display: block; height: var(--pin-run); }
 /* The space and the next chapter ride up over the stage, so the space's rule closes the end frame under its content. */
 [data-pinned='true'] + .chapter-space, [data-pinned='true'] + .chapter-space + * {position: relative; z-index: 1; background: var(--ui-bg-base); }

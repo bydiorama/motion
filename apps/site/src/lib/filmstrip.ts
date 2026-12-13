@@ -15,6 +15,8 @@ const LABEL_GAP = 0.076;
 /** How long the page takes to play itself when a reader presses the cue, and to rewind. */
 const PLAY_MS = 3200;
 const REPLAY_MS = 1100;
+/** What a reader does to move the page themselves. */
+const TAKES_OVER = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
 /** Eases a value towards its target each frame, so a wheel notch reads as movement. */
 function follower(apply: (value: number) => void) {
@@ -54,7 +56,7 @@ function createGlide() {
     cancelAnimationFrame(frame);
     frame = 0;
   };
-  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(type, stop, { passive: true });
+  for (const type of TAKES_OVER) window.addEventListener(type, stop, { passive: true });
   return (destination: number, duration: number) => {
     stop();
     const from = scrollY;
@@ -110,6 +112,10 @@ export function filmstrip() {
   let ground: Ground | null = null;
   let requested = false;
   let edgeSize = '';
+  // Fragments are the browser's own, back and forward included. But a link from outside is placed
+  // before the pin adds its length, so a fresh visit is put on its section again.
+  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  const landing = visit?.type === 'navigate' && location.hash ? document.getElementById(location.hash.slice(1)) : null;
 
   /* The opening */
   const showTime = (time: number) => {
@@ -278,7 +284,7 @@ export function filmstrip() {
           ground.resize(copyBox());
           intro.setAttribute('data-live', '');
           // A reader who has already settled on the page should not see it start over.
-          if (scrollY < 2 && performance.now() < 2500) playLeadIn();
+          if (!landing && scrollY < 2 && performance.now() < 2500) playLeadIn();
           else film.jump(openingTime(pinProgress()));
         });
       }
@@ -335,20 +341,6 @@ export function filmstrip() {
     });
   }
 
-  // Use native fragment navigation elsewhere, including back/forward. A link from outside is
-  // placed before the pin adds its length, so a fresh visit is put on its chapter again.
-  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-  const landing = visit?.type === 'navigate' && location.hash ? document.getElementById(location.hash.slice(1)) : null;
-  if (landing) {
-    const land = () => {
-      if (landing !== ending) return landing.scrollIntoView({ behavior: 'instant' });
-      window.scrollTo({ top: pinned ? handoverTop() : normalEnd, behavior: 'instant' });
-      if (pinned) film.jump(OPENING_SECONDS);
-      endTitle.focus({ preventScroll: true });
-    };
-    if (document.readyState === 'complete') requestAnimationFrame(land);
-    else window.addEventListener('load', land, { once: true });
-  }
   dock.hidden = false;
   showDock(false);
   window.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(refresh); }, { passive: true });
@@ -360,4 +352,30 @@ export function filmstrip() {
   document.fonts.ready.then(measure);
   measure();
   root.dataset.filmstrip = 'ready';
+  if (landing) {
+    const land = () => {
+      if (landing !== ending) return landing.scrollIntoView({ behavior: 'instant' });
+      window.scrollTo({ top: pinned ? handoverTop() : normalEnd, behavior: 'instant' });
+      if (pinned) film.jump(OPENING_SECONDS);
+      endTitle.focus({ preventScroll: true });
+    };
+    // The browser goes to the link by itself until the page has loaded. Were that a glide, Chromium
+    // would add what is left of it to the place set here, so links glide only once the visit has landed.
+    root.dataset.landing = '';
+    const settled = new AbortController();
+    const letGo = () => {
+      settled.abort();
+      delete root.dataset.landing;
+    };
+    const loaded = () => requestAnimationFrame(() => {
+      if (settled.signal.aborted) return;
+      land();
+      requestAnimationFrame(letGo);
+    });
+    // Once the reader moves, the page is theirs.
+    for (const type of TAKES_OVER) window.addEventListener(type, letGo, { passive: true, signal: settled.signal });
+    if (document.readyState === 'complete') loaded();
+    else window.addEventListener('load', loaded, { once: true, signal: settled.signal });
+    land();
+  }
 }
