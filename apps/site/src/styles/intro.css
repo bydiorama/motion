@@ -12,7 +12,7 @@
 .intro-open, .intro-end { position: relative; height: max(540px, var(--stage-height)); }
 .intro-end { border-top: var(--line); }
 .intro-story, .intro-timeline { display: none; }
-[data-pinned='true'] { scroll-margin-top: var(--nav-height); }
+[data-pinned='true'], [data-pinned='true'] .intro-end { scroll-margin-top: var(--nav-height); }
 [data-pinned='true']::after { content: ''; display: block; height: var(--pin-run); }
 [data-pinned='true'] .intro-stage { position: sticky; top: var(--nav-height); height: var(--stage-height); }
 [data-pinned='true'] :is(.intro-open, .intro-story, .intro-end) { display: block; position: absolute; inset: 0; height: auto; border: none; background: none; }

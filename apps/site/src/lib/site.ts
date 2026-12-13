@@ -196,9 +196,27 @@ function copyActions() {
   }
 }
 
-navigation();
-tabbing();
-filmstrip();
-stages({ rail: rail(), theme: themePreview(), tune: createTune() });
-copyActions();
-reveals();
+function start() {
+  navigation();
+  tabbing();
+  filmstrip();
+  stages({ rail: rail(), theme: themePreview(), tune: createTune() });
+  copyActions();
+  reveals();
+}
+
+// WebKit can execute the module before it applies the page stylesheet. Measuring
+// then would briefly choose the static layout and land fragments on the wrong screen.
+const pending = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].filter(link => !link.sheet);
+if (!pending.length || document.readyState === 'complete') start();
+else {
+  const ready = new AbortController();
+  const run = () => {
+    ready.abort();
+    start();
+  };
+  for (const link of pending) link.addEventListener('load', () => {
+    if (pending.every(item => item.sheet)) run();
+  }, { signal: ready.signal });
+  window.addEventListener('load', run, { signal: ready.signal });
+}
