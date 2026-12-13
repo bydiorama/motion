@@ -9,7 +9,7 @@ const AWAY = { top: -900, bottom: -500 };
 /** Three clips of 2 s on a rail, under the page's own director. */
 function rail({ inView = [0, 1, 2], loaded = true } = {}) {
   let now = 0;
-  const state = { inView, hidden: false, front: 0, away: false, reduced: false };
+  const state = { inView, stays: true, hidden: false, front: 0, away: false, reduced: false };
   const moved: (string | null)[] = [];
   const clips = ['a', 'b', 'c'].map(name => {
     const clip = {
@@ -26,7 +26,8 @@ function rail({ inView = [0, 1, 2], loaded = true } = {}) {
   });
   const reel = createReel(clips, {
     front: () => clips[state.front],
-    showing: () => state.inView.map(i => clips[i]),
+    across: () => state.inView.map(i => clips[i]),
+    stays: () => state.stays,
     hidden: () => state.hidden,
     onChange: clip => moved.push(clip?.name ?? null),
     time: () => now,
@@ -111,6 +112,15 @@ test('finishing lets the clip play out and ends there', () => {
   const { clips, reel, director, play } = rail();
   play(1);
   reel.finish();
+  play(3);
+  assert.equal(director.phase(0), 'done');
+  assert.deepEqual(clips.map(clip => clip.at), [2, 0, 0]);
+});
+
+test('once too little of the rail shows, the clip plays out and nothing follows', () => {
+  const { clips, director, state, play } = rail();
+  play(1);
+  state.stays = false;
   play(3);
   assert.equal(director.phase(0), 'done');
   assert.deepEqual(clips.map(clip => clip.at), [2, 0, 0]);

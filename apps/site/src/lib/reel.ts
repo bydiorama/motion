@@ -25,8 +25,10 @@ export interface Clip {
 interface Surroundings<T> {
   /** The card at the front of the rail, if it holds a clip. */
   front(): T | undefined;
-  /** The clips whose cards are in view, from the left. */
-  showing(): T[];
+  /** The clips whose cards are in view across the rail, from the left. The player has judged its height on the screen. */
+  across(): T[];
+  /** Whether enough of the rail is still on the screen to go on to the next. */
+  stays(): boolean;
   /** The tab is hidden, so a stop is only a wait. */
   hidden(): boolean;
   /** Called with the clip that is moving, or null. */
@@ -40,7 +42,7 @@ export const PAUSE = 0.3;
 /** How long the run waits for a clip that is still loading. */
 const PATIENCE = 3;
 
-export function createReel<T extends Clip>(clips: readonly T[], { front, showing, hidden, onChange, time }: Surroundings<T>) {
+export function createReel<T extends Clip>(clips: readonly T[], { front, across, stays, hidden, onChange, time }: Surroundings<T>) {
   let line: T[] = [];
   let at = 0;
   /** How long the clips before this one ran, so a new clip's first frame is not the run's start. */
@@ -83,7 +85,7 @@ export function createReel<T extends Clip>(clips: readonly T[], { front, showing
           // Something else has the turn, or the visitor stopped it: the run does not pick up again.
           if (!hidden()) finish();
         } else {
-          if (!line.length) begin(showing());
+          if (!line.length) begin(across());
           if (!line.length) begin([front()!]);
           if (ended === null) start();
           else ended = time();
@@ -100,7 +102,7 @@ export function createReel<T extends Clip>(clips: readonly T[], { front, showing
         const waited = time() - ended;
         if (waited >= PAUSE) {
           if (next.failed()) line.splice(at + 1, 1);
-          else if (waited > PATIENCE || !showing().includes(next)) finish();
+          else if (waited > PATIENCE || !stays() || !across().includes(next)) finish();
           else if (next.ready()) {
             before += line[at].length;
             at++;

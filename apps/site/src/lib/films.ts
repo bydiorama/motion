@@ -88,17 +88,21 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
 
   /* The section arrives: the cards in view play once, from the left. */
   const dock = document.querySelector<HTMLElement>('[data-dock]');
-  /** Enough of a card shows, by the player's own measure: between the frame's sides, and clear of the dock. */
-  const inView = ({ frame }: Clip) => {
-    const { top, bottom, left, right, width, height } = frame.getBoundingClientRect();
-    const sides = rail.root.getBoundingClientRect();
-    const view = innerHeight - (dock?.offsetHeight ?? 0);
-    return showing({ top: left - sides.left, bottom: right - sides.left }, sides.width) >= START * width
-      && showing({ top, bottom }, view) >= START * Math.min(height, view);
-  };
   const reel = createReel(clips, {
     front: () => clips[rail.current()],
-    showing: () => clips.filter(inView),
+    across: () => {
+      const sides = rail.root.getBoundingClientRect();
+      return clips.filter(({ frame }) => {
+        const { left, right, width } = frame.getBoundingClientRect();
+        return showing({ top: left - sides.left, bottom: right - sides.left }, sides.width) >= START * width;
+      });
+    },
+    // Less than it takes to start: the cards rise a little as they come in, and a reader moves a little.
+    stays: () => {
+      const { top, bottom, height } = clips[0].frame.getBoundingClientRect();
+      const view = innerHeight - (dock?.offsetHeight ?? 0);
+      return showing({ top, bottom }, view) >= 0.5 * Math.min(height, view);
+    },
     hidden: () => document.hidden,
     time: () => performance.now() / 1000,
     onChange: moving => clips.forEach(({ button, name }, i) => {
