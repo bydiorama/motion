@@ -49,11 +49,19 @@ function navigation() {
 /**
  * Tab goes straight to the next control. Links still glide, but Chromium drops a glide towards focus
  * when another scroller moves at the same moment, and the focused control would stay off the screen.
+ * WebKit drops its scroll too, when it holds the page still against something that rises into place.
  */
 function tabbing() {
   const { style } = document.documentElement;
-  document.addEventListener('keydown', event => { style.scrollBehavior = event.key === 'Tab' ? 'auto' : ''; }, { capture: true });
-  document.addEventListener('pointerdown', () => { style.scrollBehavior = ''; }, { capture: true, passive: true });
+  const direct = (on: boolean) => {
+    style.scrollBehavior = on ? 'auto' : '';
+    style.setProperty('overflow-anchor', on ? 'none' : '');
+  };
+  document.addEventListener('keydown', ({ key }) => {
+    // The first of two keys, such as Shift and Tab, says nothing yet.
+    if (!['Alt', 'Shift', 'Control', 'Meta'].includes(key)) direct(key === 'Tab');
+  }, { capture: true });
+  document.addEventListener('pointerdown', () => direct(false), { capture: true, passive: true });
 }
 
 /** Where the rail's playhead rests on the first card. */
