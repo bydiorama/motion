@@ -124,14 +124,29 @@
 .workflow-steps__copy h3 { font: 550 22px / 28px var(--ui-font-display); letter-spacing: -.02em; }
 .workflow-steps__copy h3 + p { color: var(--film-meta); font: var(--type-body); }
 .workflow-well { position: relative; isolation: isolate; display: grid; justify-items: center; align-items: start; min-height: 300px; padding: var(--ui-space-2xl) min(10.75%, 48px) 24px; border-top: var(--line); background: center / cover no-repeat; }
-/* A CSS lattice remains behind the windows before the chapter player loads. */
+/* A CSS lattice keeps each stage's palette before the player loads and without script. */
+.workflow-well--brief, .workflow-well--export { --ground: radial-gradient(ellipse 75% 45% at 55% 110%, transparent 85%, var(--rim, #2730aa) 94%, transparent); }
+.workflow-well--export { --rim: #a1b5ff; }
+.workflow-well--review { --ground: repeating-linear-gradient(78deg, transparent 0 25%, #2730aa 37%, transparent 45%); }
+.direction-files { --ground: radial-gradient(ellipse at 79% 33%, #334ae5, transparent 32%); }
+[data-library-stage=moves] { --ground: radial-gradient(ellipse 95% 90% at 90% 100%, transparent 86%, #8da4ff 94%, transparent); }
+[data-library-stage=stories] { --ground: linear-gradient(#100f17 28%, transparent 66%), repeating-linear-gradient(90deg, transparent 0 2%, #5748cb 2% 14%); }
+[data-library-stage=styles] { --ground: linear-gradient(transparent, #15120d 80%), repeating-linear-gradient(90deg, transparent 0 2%, #ca7312 2% 14%); }
+[data-library-stage=footage] { --ground: radial-gradient(ellipse at 60% 24%, #1b92b2, #0c1417 65%); }
+.craft-statement { --ground: radial-gradient(ellipse 88% 49% at 80% 0, #ec9460, #9d411a 40%, transparent); }
+.install-arc { --ground: radial-gradient(ellipse 54% 92% at 55% 112%, transparent 86%, #2730aa 92%, #a1b5ff 94%, transparent); }
 :is(.workflow-well, .direction-files, .library-example__ground, .craft-statement, .install-arc):not(:has(.matrix-surface)) {
-  background-image: repeating-linear-gradient(90deg, transparent 0 7px, #0c0d10 7px 8px),
-    repeating-linear-gradient(transparent 0 7px, #0c0d10 7px 8px),
-    radial-gradient(ellipse at 60% 0, #354cd7, transparent 50%);
+  --step: 8px;
+  background-image: repeating-linear-gradient(90deg, transparent 0 calc(var(--step) - 1px), #0c0d10 0 var(--step)),
+    repeating-linear-gradient(transparent 0 calc(var(--step) - 1px), #0c0d10 0 var(--step)), var(--ground);
   background-size: auto;
+  @media (max-width: 800px) { --step: 6px; }
 }
 .matrix-surface { position: absolute; z-index: -1; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.chapter .matrix-surface::after {
+  background-image: linear-gradient(to right, transparent calc(100% - 1px), #0c0d10 0),
+    linear-gradient(transparent calc(100% - 1px), #0c0d10 0);
+}
 /* Glass: a window over a busy ground, so the art moves behind it without reaching the text. */
 .terminal {
   min-width: 0; width: 100%; overflow: hidden; border: 1px solid var(--film-glass-edge); border-radius: 12px; background: var(--film-glass);
@@ -255,9 +270,9 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
 .library-nav a + a { border-top: 1px solid #ffffff14; height: 49px; }
 .library-nav a[aria-current] { color: var(--film-bright); }
 .library-nav a i { width: 8px; height: 8px; border-radius: 1px; background: #6a86ff; flex: none; }
-.library-nav a:nth-child(2) i { background: #879fff; }
-.library-nav a:nth-child(3) i { background: #a1b5ff; }
-.library-nav a:nth-child(4) i { background: #c7d2ff; }
+.library-nav a:nth-child(2) i { background: #8e84ff; }
+.library-nav a:nth-child(3) i { background: #e58a1f; }
+.library-nav a:nth-child(4) i { background: #2eaacb; }
 .library-nav a span { margin-left: auto; opacity: 0; transform: translateX(-6px); transition: opacity var(--ui-motion-standard), transform var(--ui-motion-standard); }
 .library-nav a[aria-current] span { opacity: 1; transform: none; }
 .library-example { display: grid; grid-template-columns: minmax(0, 300fr) minmax(0, 625fr); gap: clamp(20px, 3vw, 42px); align-items: center; padding: 44px var(--inset); }
@@ -354,6 +369,7 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
 .questions p { color: var(--film-meta); line-height: 25px; }
 .install-body { isolation: isolate; overflow: hidden; padding-block: 96px 480px; }
 .install-arc { position: absolute; inset: auto 0 72px; height: 320px; pointer-events: none; }
+.install-arc .matrix-surface { top: -96px; bottom: -72px; }
 .install-head { display: grid; gap: clamp(24px, 3.34vw, 48px); padding-inline: var(--inset); margin-bottom: 48px; }
 .install-head h2 { position: relative; font: 300 clamp(100px, 16.666vw, 240px) / .9667 var(--ui-font-display); letter-spacing: -.065em; }
 /* The title's own words wait dim under the ones that rise over them. */
@@ -493,6 +509,12 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
   .craft-rules__arrow i { transform: rotate(90deg); }
   .craft-rules li:nth-child(n) > .craft-rules__rule { gap: 14px; border-bottom: var(--edge); border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg); font-size: 18px; line-height: 25px; }
   .craft-statement { gap: 28px; min-height: 446px; padding: 48px var(--inset) 44px; }
+  /* Warm light between the copper cells fades before the first line of type. */
+  .craft-statement .matrix-surface::after {
+    background-image: linear-gradient(to right, transparent calc(100% - 1px), #481c0f 0),
+      linear-gradient(transparent calc(100% - 1px), #481c0f 0);
+    mask-image: linear-gradient(#000 26%, transparent 36%);
+  }
   .craft-statement__quote { font-size: clamp(26px, 6.67vw, 34px); line-height: 1.3077; letter-spacing: -.025em; }
   .questions-body { grid-template-columns: minmax(0, 1fr); }
   .setup { border: 0; gap: 28px; }
@@ -504,6 +526,7 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
   .questions p { line-height: 24px; }
   .install-body { padding-block: 48px 280px; }
   .install-arc { bottom: 60px; height: 190px; }
+  .install-arc .matrix-surface { top: -36px; bottom: -60px; }
   .install-route h3 { font-size: 18px; }
   .install-head { gap: 24px; margin-bottom: 36px; }
   .install-head h2 { max-width: 5ch; font-size: clamp(84px, 27.7vw, 150px); line-height: .926; }

@@ -1,18 +1,27 @@
 import { cellPitch, lightFold, palette } from './matrix';
 import { clamp } from './position';
 
-interface Cell {
+export interface Cell {
   col: number;
   row: number;
   columns: number;
   rows: number;
+  /** Position within the visible stage, then within the uncropped composition. */
+  x: number;
+  y: number;
   u: number;
   v: number;
 }
 
+interface Composition {
+  colors: Uint32Array;
+  aspect: number;
+  position?: 'top' | 'start' | 'bottom';
+}
+
 /** One sample per stationary cell. Only a stage's own clock or interaction can repaint it.
  * A negative sample punches through to a real film frame during the theme sweep. */
-export function surface(stage: HTMLElement, shade: (cell: Cell, phase: number, strength: number) => number) {
+export function surface(stage: HTMLElement, shade: (cell: Cell, phase: number, strength: number) => number, art?: Composition) {
   const layer = document.createElement('div');
   layer.className = 'matrix-surface';
   layer.setAttribute('aria-hidden', 'true');
@@ -20,6 +29,8 @@ export function surface(stage: HTMLElement, shade: (cell: Cell, phase: number, s
   const ctx = canvas.getContext('2d');
   layer.append(canvas);
   if (ctx) stage.append(layer);
+  const colors = art?.colors ?? palette;
+  let sx = 1, sy = 1, left = 0, top = 0;
   let frame: ImageData | undefined;
   let phase = 1;
   let strength = 1;
@@ -30,14 +41,16 @@ export function surface(stage: HTMLElement, shade: (cell: Cell, phase: number, s
     if (!frame || !ctx) return;
     const { width: columns, height: rows, data } = frame;
     const pixels = new Uint32Array(data.buffer);
-    const cell = { col: 0, row: 0, columns, rows, u: 0, v: 0 };
+    const cell = { col: 0, row: 0, columns, rows, x: 0, y: 0, u: 0, v: 0 };
     let i = 0;
     for (cell.row = 0; cell.row < rows; cell.row++) {
-      cell.v = (cell.row + .5) / rows;
+      cell.y = (cell.row + .5) / rows;
+      cell.v = top + sy * cell.y;
       for (cell.col = 0; cell.col < columns; cell.col++) {
-        cell.u = (cell.col + .5) / columns;
+        cell.x = (cell.col + .5) / columns;
+        cell.u = left + sx * cell.x;
         const value = shade(cell, phase, strength);
-        pixels[i++] = value < 0 ? 0 : palette[Math.round(255 * clamp(value))];
+        pixels[i++] = value < 0 ? 0 : colors[Math.round(255 * clamp(value))];
       }
     }
     ctx.putImageData(frame, 0, 0);
@@ -53,10 +66,21 @@ export function surface(stage: HTMLElement, shade: (cell: Cell, phase: number, s
     layer.style.setProperty('--pitch', pitch + 'px');
     canvas.style.width = w * pitch + 'px';
     canvas.style.height = h * pitch + 'px';
-    if (frame?.width === w && frame.height === h) return;
-    canvas.width = w;
-    canvas.height = h;
-    frame = ctx.createImageData(w, h);
+    if (art) {
+      // Cover the stage, keeping the closing arc bottom-aligned at its original minimum width.
+      const bottom = art.position === 'bottom';
+      const start = art.position === 'start' && !phone.matches;
+      const width = Math.max(layer.clientWidth, layer.clientHeight * art.aspect, bottom ? (phone.matches ? 880 : 1440) : 0);
+      sx = w * pitch / width;
+      sy = h * pitch * art.aspect / width;
+      left = start ? 0 : (1 - layer.clientWidth / width) / 2;
+      top = (1 - layer.clientHeight * art.aspect / width) * (bottom ? 1 : start || art.position === 'top' ? 0 : .5);
+    }
+    if (frame?.width !== w || frame.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      frame = ctx.createImageData(w, h);
+    } else if (!art) return;
     paint(phase, strength, true);
   };
   const observer = new ResizeObserver(measure);
@@ -73,17 +97,4 @@ export function ridge(cell: Cell, centre: number, spread: number, phase: number)
   const x = cell.u * 3, y = cell.v * 2;
   return lightFold(x, y, d, phase, cell.row, cell.col,
     Math.sin(4 * x + 2 * y - phase * 1.6), Math.cos(4 * y - 2 * x + phase * .94));
-}
-
-/** Light runs through the three windows to their output, then follows the edit handle. */
-export function workbench(stage: HTMLElement, index: number) {
-  return surface(stage, (cell, t) => {
-    const { u, v } = cell;
-    const phase = t * 3.2 + index * 1.7;
-    const centre = .5 + .36 * Math.sin(u * 5 + phase) + .1 * Math.sin(u * 9 - phase);
-    const side = Math.abs(u - .5) * 2;
-    const edge = Math.max(side, Math.abs(v - .5) * 2);
-    const light = .44 + .56 * clamp(1 - Math.abs(u - 1.6 * t + .3) * 2);
-    return ridge(cell, centre, 1, phase) * edge * light + .12 * edge;
-  });
 }

@@ -7,7 +7,8 @@ import { reduced } from './motion';
 import type { StageSequence } from './player';
 import { clamp } from './position';
 import { all, context, defaults, even, glide, mix, snap, wake } from './stagecraft';
-import { ridge, surface } from './tiles';
+import { blue, copper, glow, scatter } from './grounds';
+import { surface } from './tiles';
 
 /* Craft: an arrow crosses from each prompt, and the rule fills word by word where it lands. */
 const CROSS = .42;
@@ -80,6 +81,8 @@ export function craft(): StageSequence[] {
 function horizon(stage: HTMLElement): StageSequence {
   const quote = stage.querySelector<HTMLElement>('.craft-statement__quote')!;
   const length = 2.64;
+  const phone = matchMedia('(max-width: 800px)');
+  let mobile = phone.matches;
   let ceiling = .3;
   let x = .5, y = 0, power = 0;
   let targetX = x, targetY = y, target = 0;
@@ -87,15 +90,24 @@ function horizon(stage: HTMLElement): StageSequence {
   let frame = 0;
   const field = surface(stage, (cell, t) => {
     const { u, v } = cell;
-    if (v >= ceiling) return 0;
-    const pass = clamp(1 - Math.abs(u - (1.55 * t - .275)) * 3.8);
-    const near = power * Math.exp(-((u - x) ** 2) * 37);
-    const bend = .17 * Math.sin(8 * u - 5 * t) + .09 * Math.sin(14 * u + 2 * t);
-    const centre = ceiling * (.43 + bend - .14 * pass + .38 * near * (y - .5));
-    const intensity = .7 + .28 * pass + .55 * near;
-    return ridge(cell, centre, .96 * ceiling, 4 * t + near) * intensity * clamp((1 - v / ceiling) * 3.8);
-  });
+    if (cell.y >= ceiling) return 0;
+    // On the narrow crop the same sweep crosses the frame faster, cresting at
+    // the upper right before its darker wake passes over the last columns.
+    const pass = mobile ? 1.375 * t - .1875 - u + .018 * Math.sin(9 * v)
+      : 1.16 * t - .08 - cell.x + .02 * Math.sin(8 * v);
+    const near = power * glow((cell.x - x) * 7);
+    const depth = Math.max(0, v - near * (.026 + .054 * y));
+    const flare = mobile
+      ? .43 * glow(pass / .066) - .18 * glow((pass - .113) / .095) + .084 * clamp(128 * Math.min(t, 1 - t))
+      : (.45 * glow(pass / .075) - .16 * glow((pass - .09) / .095)) * clamp(16 * Math.min(t, 1 - t));
+    const heat = clamp(.12 + 1.65 * u) * (1 + flare + near * .23);
+    const light = mobile
+      ? 3.49 * glow(depth / .235) + .98 * glow(depth / .026) + 1.1 * glow(depth / .48)
+      : 4.08 * glow(depth / .254) + 1.45 * glow(depth / .023) + .73 * glow(depth / .41);
+    return scatter(cell, heat * light * clamp((ceiling - cell.y) * (mobile ? 32 : 12)), 1.75);
+  }, { colors: copper, aspect: 2560 / 1056, position: 'top' });
   new ResizeObserver(() => {
+    mobile = phone.matches;
     ceiling = quote.offsetTop / stage.clientHeight;
     field.paint(phase, 1, true);
   }).observe(stage);
@@ -132,7 +144,7 @@ function horizon(stage: HTMLElement): StageSequence {
   return {
     stage, scope: stage, name: 'craft', length, visible: .75, anytime: true,
     seek(time) {
-      phase = progress(time, 0, length, glide);
+      phase = mix(progress(time, 0, length, glide), clamp(time / length), mobile ? 0 : .45);
       field.paint(phase);
     },
   };
@@ -173,12 +185,19 @@ function arc(stage: HTMLElement): StageSequence {
   const pen = resolveEase(ease);
   const field = surface(stage, (cell, t) => {
     const { u, v } = cell;
-    const delta = t * 1.4 - .2 - u;
-    const centre = .31 + 2.72 * (u - .5) ** 2 + .08 * Math.sin(11 * delta) * clamp(1 - Math.abs(delta) * 4);
-    const tip = clamp(1 - Math.hypot(delta * 6, v - centre) * 6);
-    const wake = clamp(1 - Math.abs(delta - .06) * 8);
-    return Math.max(tip, ridge(cell, centre, .6, 3 * t) * (.31 + .57 * clamp(delta * 12) + .4 * wake));
-  });
+    const d = v - (.946 - .635 * u - .04 * u * u + .612 * u ** 3);
+    const ends = clamp((u - .081) * 8.5) * clamp((.967 - u) * 8);
+    const light = 1.16 * glow(d / .176) + 2.11 * glow((d - .026) / .071)
+      + 1.49 * glow(d / .025) + 3.62 * glow(d / .009);
+    const behind = (t * (cell.columns + 8) - 4) - cell.col;
+    const wake = behind > 0 ? Math.sin(behind * .48) * clamp(1 - behind / 20) : 0;
+    const tip = 1.1 - Math.hypot(behind, d * 90) * .22;
+    const level = light * (mix(.31, 1, clamp(behind / 3 + .5)) + wake * .28);
+    const fade = clamp(cell.y * 6) * clamp((1 - cell.y) * 10);
+    // The soft blue light reaches beyond the broken outer edge of the white line.
+    const halo = .093 * glow((d - .007) / .119) * clamp(u * 6) * clamp((1 - u) * 6);
+    return fade * (halo + Math.max(scatter(cell, level * ends, 1.57), ends * tip));
+  }, { colors: blue, aspect: 1440 / 900, position: 'bottom' });
   return {
     stage, name: pathDraw.slug, length: 2.79,
     seek: time => field.paint(progress(time, 0, 2.16, pen)),

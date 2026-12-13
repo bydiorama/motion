@@ -1,6 +1,6 @@
 # Homepage asset sources
 
-The introductory fallbacks and studio posters below come from the approved [Motion Library page in Paper](https://app.paper.design/file/01M5D1CCKC5MQZ9JZJ83G954CR/PaF). A site build uses only local assets. The other chapter grounds use the opening ribbon's cell shader, with CSS lattice fallbacks.
+The introductory fallbacks and studio posters below come from the approved [Motion Library page in Paper](https://app.paper.design/file/01M5D1CCKC5MQZ9JZJ83G954CR/PaF). A site build uses only local assets. The chapter grounds share the opening’s square lattice. Each uses its own procedural composition and palette, with a CSS fallback.
 
 | File in `public/media/filmstrip/` | Paper asset ID |
 | --- | --- |

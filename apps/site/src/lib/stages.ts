@@ -6,6 +6,7 @@ import { progress, resolveEase } from '../../../../src/core/ease.ts';
 import { slantWipe } from '../../../../src/primitives/transition/slant-wipe.ts';
 import { rowLag, rowLayout, stripWipe } from '../../../../src/primitives/transition/strip-wipe.ts';
 import { clickAt, cursorClick } from '../../../../src/primitives/ui/cursor-click.ts';
+import { threshold } from './band';
 import { craft, install } from './closing';
 import { motionStyles } from './content';
 import { loadFilm, mountFilm, type Mounted } from './film';
@@ -15,7 +16,8 @@ import { createPlayer, type StageSequence } from './player';
 import { clamp } from './position';
 import { all, bring, context, defaults, DIM, even, glide, grow, mix, snap, travel, wake } from './stagecraft';
 import type { createThemeSweep } from './sweep';
-import { ridge, surface, workbench } from './tiles';
+import { amber, curve, cyan, direction as editGround, glow, panel, scatter, violet, workbench } from './grounds';
+import { type Cell, surface } from './tiles';
 import { tickOf, tickX, type Tune } from './tune';
 
 /* Workflow: three windows, left to right. Stacked on a phone, each plays as it arrives. */
@@ -25,7 +27,7 @@ function workflowWindows(root: HTMLElement): Window[] {
   const wells = ['brief', 'review', 'export'].map(kind => root.querySelector<HTMLElement>(`[data-workflow-well=${kind}]`)!);
   const [brief, review, output] = wells;
   const grounds = wells.map(workbench);
-  const light = (well: number, time: number) => grounds[well].paint(progress(time, 0, .96, glide));
+  const light = (well: number, time: number) => grounds[well].paint(progress(time, 0, .66, glide));
 
   const answers = all(brief, '[data-answer]');
   const cursor = brief.querySelector<HTMLElement>('[data-answer-cursor]')!;
@@ -150,7 +152,7 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
 
 /* Direction: a hold is tuned by hand, then the agent writes a new cut, and the hold stays tuned. */
 function direction({ files, hold }: Tune): StageSequence {
-  const field = workbench(files, 3);
+  const field = editGround(files);
   files.addEventListener('input', event => {
     const input = event.target;
     if (input instanceof HTMLInputElement && input.type === 'range' && !reduced.matches)
@@ -243,15 +245,21 @@ function direction({ files, hold }: Tune): StageSequence {
 
 /* Library: a tracing point folds the arc, then the slanted edge cuts to its return. */
 function moves(stage: HTMLElement): StageSequence {
-  const draw = (cell: Parameters<typeof ridge>[0], t: number) => {
+  const draw = (cell: Cell, t: number, tracing = 0) => {
     const { u, v } = cell;
-    const y = .2 + 1.3 * (u - .75) ** 2 + .08 * Math.sin(u * 6 - 4 * t);
-    const delta = t * 1.15 - .08 - u;
-    const head = clamp(1 - Math.hypot(delta, (v - y) * .6) * 18);
-    return Math.max(head, ridge(cell, y, .49, 5 * t) * (.36 + .64 * clamp(delta * 6 + .5)));
+    const d = v - (.14 + .74 * Math.exp(-5.65 * u));
+    const distance = d / (1 + .85 * Math.exp(-8 * u));
+    const light = (1.1 * glow(distance / .2) + 5.28 * glow(distance / .067)) * clamp(.26 + u * 2.68);
+    if (!tracing) return scatter(cell, light);
+    const behind = t * 64 - 4 - u * 62;
+    const near = Math.hypot(behind, d * 37);
+    const wake = behind > 0 ? Math.exp(-behind / 9) * clamp(1 - Math.abs(d) * 7.4) : 0;
+    const level = light * (mix(DIM, .6, clamp(behind / 3 + .5)) + .36 * wake);
+    return Math.max(scatter(cell, level), 1 - near * .23);
   };
-  const arc = surface(stage, draw);
-  const next = surface(stage, cell => draw(cell, 1));
+  const arc = surface(stage, draw, panel(curve));
+  arc.paint(1, 0);
+  const next = surface(stage, cell => draw(cell, 1), panel(curve));
   next.layer.hidden = true;
   const params = { slant: 20, drift: 8, direction: 'left' };
   const RUN = 1.52;
@@ -264,7 +272,7 @@ function moves(stage: HTMLElement): StageSequence {
       const wiping = progress(time, WIPE, CROSS, even);
       stage.toggleAttribute('data-using', time >= WIPE - .1 && time < LENGTH);
       next.layer.hidden = wiping <= 0 || wiping >= 1;
-      arc.paint(wiping >= 1 ? 1 : .9 * progress(time, 0, RUN, travel));
+      arc.paint(progress(time, 0, RUN, travel), wiping >= 1 ? 0 : 1);
       if (!next.layer.hidden) slantWipe.apply(arc.layer, next.layer, wiping, params, context);
       else {
         slantWipe.clear?.(arc.layer);
@@ -274,7 +282,11 @@ function moves(stage: HTMLElement): StageSequence {
   };
 }
 
-const beats = ['headline', 'stat', 'prompt', 'result', 'context', 'breadth', 'end'];
+// The seven beats occupy different spans of the original 62 × 37 chart.
+const beats: [name: string, from: number, end: number, top: number][] = [
+  ['headline', 4, 11, 19], ['stat', 12, 19, 17], ['prompt', 20, 28, 14], ['result', 28, 37, 10],
+  ['context', 38, 42, 21], ['breadth', 43, 52, 15], ['end', 53, 58, 18],
+];
 
 function stories(stage: HTMLElement): StageSequence {
   const beat = all(stage, 'dl div')[1].querySelector<HTMLElement>('dd > span:last-child')!;
@@ -285,31 +297,35 @@ function stories(stage: HTMLElement): StageSequence {
   const STAGGER = .09;
   const PLAY = 1.94;
   const LENGTH = 4.92;
-  const peaks = [.27, .38, .32, .53, .42, .72, .55];
-  const heights = peaks.slice();
-  const bars = surface(stage, ({ u, v, row, col }, head, dim) => {
-    const x = (u - .05) * 7 / .9;
-    if (x < 0 || x >= 7) return 0;
-    if (v >= .9) return v < .92 ? .38 : 0;
-    const i = Math.floor(x);
-    if (x - i < .08 || x - i > .92) return 0;
-    const distance = .9 - v;
-    if (distance > heights[i]) return 0;
-    const light = clamp(1 - Math.abs(x - head) * 2);
-    const edge = distance / heights[i];
-    return (.24 + edge * .45 + .07 * Math.sin(row + col)) * mix(1, .63 + light, dim)
-      + .26 * clamp(1 - Math.abs(x - head) * 9) * dim;
-  });
+  const heights = beats.map(() => 1);
+  let current = -1;
+  let line = 1;
+  const bars = surface(stage, (cell, head, dim) => {
+    const x = cell.u * 62;
+    const y = cell.v * 37;
+    const i = beats.findIndex(([, from, end]) => x >= from && x < end);
+    const dust = threshold(cell.col, cell.row) < .07 ? 1.01 : .29;
+    if (i < 0 || y >= 35) return dust / 7;
+    const top = beats[i][3];
+    const level = y < top ? dust : 6.12 - (y - top) / (35 - top) * 2.94;
+    const shown = y >= 33 ? clamp(line * 62 - x) : clamp(y + .5 - 33 + (33 - top) * heights[i]);
+    const rest = level * mix(DIM, 1, shown);
+    const lit = i === current ? rest + 1.2 : rest * .6;
+    const playhead = 5 * clamp(1.2 - Math.abs(x - head));
+    return scatter(cell, y >= 33 ? rest : mix(rest, Math.max(lit, playhead), dim), .69);
+  }, panel(violet));
+  bars.paint(58, 0); // Start on the resting chart even when reduced motion skips playback.
   return {
     stage, scope: stage.closest<HTMLElement>('article')!, length: LENGTH,
     name: time => time < PLAY ? 'scene/bar-chart' : 'narrative/feature-announcement',
     seek(time) {
       const passing = time >= PLAY && time < LENGTH - .43;
-      const head = 7 * progress(time, PLAY, LENGTH - PLAY - .43, even);
-      const current = passing ? Math.min(6, Math.floor(head)) : -1;
-      const label = current < 0 ? span : beats[current];
+      const head = mix(4, 58, progress(time, PLAY, LENGTH - PLAY - .43, even));
+      current = passing ? beats.findIndex(([, , end]) => head <= end) : -1;
+      const label = current < 0 ? span : beats[current][0];
       if (beat.textContent !== label) beat.textContent = label;
-      peaks.forEach((peak, i) => { heights[i] = peak * mix(.2, 1, progress(time, LINE / 2 + i * STAGGER, GROW, grow)); });
+      line = progress(time, 0, LINE, grow);
+      beats.forEach((_, i) => { heights[i] = progress(time, LINE / 2 + i * STAGGER, GROW, grow); });
       const dim = progress(time, PLAY - .3, .3, even) * (1 - progress(time, LENGTH - .7, .27, even));
       bars.paint(head, dim, time < PLAY);
     },
@@ -317,16 +333,39 @@ function stories(stage: HTMLElement): StageSequence {
 }
 
 function styles(stage: HTMLElement): StageSequence[] {
+  // Column height, shoulder width, density and peak ink. The last two columns shed
+  // a much longer, sparser trail than the short ones above the style picker.
+  const columns = [
+    [.34, .27, .33, 3.17], [.4, .22, .76, 3.47], [.41, .19, .9, 4.35],
+    [.412, .2, .94, 4.55], [.425, .35, .91, 4.78], [.47, .46, .75, 3.5], [.35, .52, .33, 3.1],
+  ];
   const rhythm = surface(stage, (cell, phase, strength) => {
-    const x = cell.u * 9;
-    const shift = .16 * Math.sin(phase - x) * strength;
-    const centre = .4 + .27 * Math.cos(x + shift * 3) + shift;
-    return ridge(cell, centre, .72, phase * strength) * (.5 + .46 * Math.cos(3 * x + phase * strength) ** 2);
-  });
+    const { u, v } = cell;
+    const column = Math.min(6, Math.floor(7 * u));
+    if (Math.abs(7 * u - column - .5) > .441) return 0;
+    const behind = phase * 1.3 - v - .09 * Math.sin(u * 11) + .022;
+    const wave = behind - Math.floor(behind / 1.3) * 1.3;
+    const light = glow(wave / .30) + glow((wave - 1.3) / .134);
+    const [height, shoulder, density, peak] = columns[column];
+    const fall = clamp(1 - (v - height) / shoulder);
+    const sparks = column >= 5 ? .31 * clamp((1 - v) * 5) : 0;
+    const weight = density * mix(sparks, 1, fall * fall);
+    const ink = mix(3.13, peak, clamp((height + .19 - v) * 3.3));
+    // The light moves through fixed gaps. As the wave leaves the picker, only
+    // isolated full-colour sparks on the right catch it before the next beat.
+    const charge = ink * (.5 + .75 * light);
+    const active = clamp((charge - 2.43) * .98);
+    const at = threshold(cell.col + (cell.row >> 2), cell.row + (cell.col >> 2));
+    const coverage = clamp((weight * mix(1, active, strength) - at) * 17 + .51);
+    const ground = .19 + strength * (.34 + .5 * clamp((weight - at) * 5 + .5)) * clamp(1.26 - v);
+    const level = mix(ink, Math.max(3, charge + .85 * v), strength) + .54 * (.5 - threshold(cell.row, cell.col));
+    return mix(ground, level, coverage) / 7;
+  }, panel(amber));
+  rhythm.paint(0, 0);
   const inputs = [...stage.querySelectorAll<HTMLInputElement>('input')];
   const scope = stage.closest<HTMLElement>('article')!;
   const beatOf = (name: string) => motionStyles.find(style => style.name === name)!.beat;
-  const pulse = (time: number, beat: number, strength: number) => rhythm.paint(time / beat * 2 * Math.PI, strength);
+  const pulse = (time: number, beat: number, strength: number) => rhythm.paint(time / beat, strength);
   const [first, then] = ['editorial-type', 'dark-showcase'];
   const TURN = 2 * beatOf(first);
   const LENGTH = TURN + beatOf(then) + .65;
@@ -372,11 +411,12 @@ function footage(stage: HTMLElement): StageSequence {
     const left = mix(plane.left[1], plane.left[0], depth) / 62;
     const right = mix(plane.right[1], plane.right[0], depth) / 62;
     if (u < left || u > right) return 0;
-    const edge = Math.min(u - left, right - u, down, 1 - down);
-    const scan = clamp(1 - Math.abs(down - filming * 1.3 + .15) * 8);
-    const crest = .5 + .2 * Math.cos(7 * u + 3 * filming);
-    return .17 + .53 * ridge(cell, crest, .82, 4 * filming) + .38 * scan + .35 * clamp(1 - edge * 50);
-  });
+    const edge = Math.min((u - left) * 62, (right - u) * 62, down * 28);
+    const scan = clamp(1 - Math.abs(down - filming * 1.3 + .15) * 7);
+    const border = edge < 1.25 && (down < .065 || cell.row % 2) ? 6.09 : 0;
+    const level = Math.max(border, (2.86 + 1.78 * u) * (1 - .78 * down));
+    return scatter(cell, level * mix(.39, 1, turned) * (1 + scan * .42), .68);
+  }, panel(cyan));
   const command = stage.querySelector<HTMLElement>('[data-record-command]')!;
   const [result, output] = all(stage, '[data-record-result]');
   const count = result.querySelector<HTMLElement>('[data-record-frames]')!;
