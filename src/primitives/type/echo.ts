@@ -23,7 +23,8 @@ export const echo: Primitive = {
       s.textContent = str(props.text);
       s.style.cssText = 'grid-area:1/1;white-space:pre-line';
       if (outline) {
-        s.style.color = 'transparent';
+        // currentColor is also the stroke ink. Only the interior should be transparent.
+        s.style.setProperty('-webkit-text-fill-color', 'transparent');
         s.style.setProperty('-webkit-text-stroke', '0.018em currentColor');
         s.setAttribute('aria-hidden', 'true');
       }
