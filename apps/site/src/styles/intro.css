@@ -38,6 +38,9 @@
 .intro-shell:not([data-pinned='true']) .intro-matte {
   background: url('/media/filmstrip/intro/echo.png') center / cover; border-radius: 23px 23px 0 0;
 }
+@media (max-width: 800px) {
+  .intro-shell:not([data-pinned='true']) .intro-field { background-image: url('/media/filmstrip/intro/open-mobile.png'); }
+}
 @media (scripting: enabled) {
   .intro-shell:not([data-pinned]) :is(.intro-field, .intro-matte) { background: none; }
 }
@@ -196,7 +199,6 @@
   .site-header .site-header__actions { gap: 4px; }
   .intro-open, .intro-end { height: max(640px, var(--stage-height)); }
   .intro-end { background: none; }
-  .intro-shell:not([data-pinned='true']) .intro-field { background-image: url('/media/filmstrip/intro/open-mobile.png'); }
   [data-transit] :is(.intro-story, .intro-end) { clip-path: inset(0 0 calc(95px + var(--safe-bottom))); }
   .intro-stage { --live: max(510px, var(--room)); --copy-gap: clamp(10px, (var(--live) - 530px) * .115, 18px); }
   .intro-scene, .intro-copy {
