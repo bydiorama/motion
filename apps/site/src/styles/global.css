@@ -241,6 +241,10 @@ code, .mono { font-family: var(--film-mono); }
   color: var(--film-code); font: 500 14px / 18px var(--ui-font-body);
 }
 [data-playing] .intro-cue:not(:focus-visible) { opacity: 0; }
+/* On a lower screen still, the art's brightest cells reach the cue as well as the label above. */
+@media (min-width: 1100px) and (max-height: 699px) {
+  .intro-cue { margin-inline: -6px; padding-inline: 6px; border-radius: var(--ui-radius-sm); background: var(--ui-bg-base); }
+}
 
 /* Rulers. The played ticks and the playhead move by transform alone. */
 .ruler { --tick: color-mix(in srgb, var(--film-code) 38%, transparent); position: relative; height: 16px; min-width: 0; color: var(--tick); container-type: inline-size; }

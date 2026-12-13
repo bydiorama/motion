@@ -73,6 +73,8 @@ function clip(frame: HTMLElement): Clip {
       if (failed) return still();
       video.hidden = bar.hidden = video.readyState < 2;
       bar.style.transform = `scaleX(${clamp(time / this.length).toFixed(4)})`;
+      // The line fills and goes: at rest a card has none.
+      bar.toggleAttribute('data-ended', time >= this.length);
     },
     rest() {
       still();
