@@ -1,21 +1,12 @@
-import { media, number, sections } from './content';
-import { drawEdge } from './edge';
-import { createGround, type Ground } from './ground';
+import { number, sections } from './content';
+import { createIntro } from './intro';
 import { pointOut, reduced } from './motion';
-import { chapters, HANDOVER, OPENING_SECONDS, openingTime, pinPlan, REST_SECONDS, timecode } from './opening';
-import { activeChapter, clamp, readingProgress, spread } from './position';
+import { EDIT, OPENING_SECONDS } from './opening';
+import { activeChapter, readingProgress, spread } from './position';
 
-const mobile = matchMedia('(max-width: 800px)');
-/** Both frames fit above this height; on a shorter screen they follow each other as stills. */
-const canPin = matchMedia('(min-height: 640px), (max-width: 800px) and (min-height: 600px)');
+const canPin = matchMedia('(min-height: 600px), (max-width: 800px) and (min-height: 568px)');
 const at = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
-const chapterStarts = chapters.map(({ start }) => start);
-/** The least share of the page ruler a chapter label needs, so short chapters do not touch. */
 const LABEL_GAP = 0.076;
-/** How long the page takes to play itself when a reader presses the cue, and to rewind. */
-const PLAY_MS = 3200;
-const REPLAY_MS = 1100;
-/** What a reader does to move the page themselves. */
 const TAKES_OVER = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
 /** Eases a value towards its target each frame, so a wheel notch reads as movement. */
@@ -49,151 +40,91 @@ function follower(apply: (value: number) => void) {
   };
 }
 
-/** Plays the scroll position to a destination. Any input from the reader takes over at once. */
-function createGlide() {
-  let frame = 0;
-  const stop = () => {
-    cancelAnimationFrame(frame);
-    frame = 0;
-  };
-  for (const type of TAKES_OVER) window.addEventListener(type, stop, { passive: true });
-  return (destination: number, duration: number) => {
-    stop();
-    const from = scrollY;
-    const began = performance.now();
-    const step = (now: number) => {
-      const k = clamp((now - began) / duration);
-      const eased = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2;
-      window.scrollTo({ top: from + (destination - from) * eased, behavior: 'instant' });
-      frame = k < 1 ? requestAnimationFrame(step) : 0;
-    };
-    frame = requestAnimationFrame(step);
-  };
-}
-
 export function filmstrip() {
   const root = document.documentElement;
   const intro = document.querySelector<HTMLElement>('[data-intro]');
   const stage = document.querySelector<HTMLElement>('[data-intro-stage]');
-  const opening = document.querySelector<HTMLElement>('[data-intro-open]');
-  const canvas = document.querySelector<HTMLCanvasElement>('[data-intro-ground]');
-  const wipe = document.querySelector<HTMLElement>('[data-intro-wipe]');
-  const edge = document.querySelector<HTMLCanvasElement>('[data-intro-edge]');
   const ending = document.querySelector<HTMLElement>('[data-intro-end]');
-  const openTitle = document.querySelector<HTMLElement>('[data-open-title]');
-  const endTitle = document.querySelector<HTMLElement>('[data-end-title]');
-  const code = document.querySelector<HTMLElement>('[data-timecode]');
-  const chapterName = document.querySelector<HTMLElement>('[data-chapter-name]');
-  const sceneName = document.querySelector<HTMLElement>('[data-scene-name]');
   const dock = document.querySelector<HTMLElement>('[data-dock]');
   const readout = dock?.querySelector<HTMLElement>('[data-dock-readout]');
-  if (!intro || !stage || !opening || !canvas || !wipe || !edge || !ending || !openTitle || !endTitle || !code || !chapterName || !sceneName || !dock || !readout) return;
-  const labels = [...document.querySelectorAll<HTMLElement>('[data-scene-chapter]')];
+  if (!intro || !stage || !ending || !dock || !readout) return;
+  const film = createIntro(stage);
   const chapterNodes = sections.map(([id]) => document.getElementById(id)!);
   const dockLinks = [...dock.querySelectorAll<HTMLAnchorElement>('[data-dock-link]')];
   const libraryRows = [...document.querySelectorAll<HTMLElement>('[data-library-row]')];
   const libraryLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-library-link]')];
-  const glide = createGlide();
 
   let pinned = false;
-  let after = false;
   let frame = 0;
+  let playFrame = 0;
+  let paused = false;
   let start = 0;
   let run = 0;
   let normalEnd = 0;
+  let lastTime = -1;
   let pageEnd = 0;
   let starts: number[] = [];
   let spots: number[] = [];
   let libraryStarts: number[] = [];
   let libraryExample = 0;
   let section = -1;
-  let chapter = 0;
-  let leadIn = 0;
-  let ground: Ground | null = null;
-  let requested = false;
-  let edgeSize = '';
   // Fragments are the browser's own, back and forward included. But a link from outside is placed
   // before the pin adds its length, so a fresh visit is put on its section again.
   const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
   const landing = visit?.type === 'navigate' && location.hash ? document.getElementById(location.hash.slice(1)) : null;
 
-  /* The opening */
-  const showTime = (time: number) => {
-    intro.style.setProperty('--at', String(time / OPENING_SECONDS));
-    code.textContent = timecode(time);
-    const index = activeChapter(chapterStarts, time);
-    if (index !== chapter) {
-      labels[chapter].removeAttribute('data-active');
-      labels[index].setAttribute('data-active', '');
-      chapterName.textContent = chapters[index].id;
-      sceneName.textContent = chapters[index].scene;
-      chapter = index;
-    }
-    if (pinned) ground?.draw(time);
+  const currentTime = () => Math.round(1000 * readingProgress(scrollY, start, start + run)) / 100;
+  const seek = (seconds: number) => {
+    window.scrollTo({ top: start + run * seconds / OPENING_SECONDS, behavior: 'instant' });
+    refresh();
   };
-  const pinProgress = () => readingProgress(scrollY, start, start + run);
-  const film = follower(time => {
-    showTime(time);
-    // The card comes in once the film has reached its last frame and the reader is still past it.
-    if (pinned && !after && time > OPENING_SECONDS - 0.04 && pinProgress() >= HANDOVER) setAfter(true);
+  const stop = () => {
+    cancelAnimationFrame(playFrame);
+    playFrame = 0;
+    film.pause.textContent = 'Resume intro';
+  };
+  const play = () => {
+    if (!pinned) return;
+    stop();
+    paused = false;
+    const began = performance.now() - currentTime() * 1000;
+    film.pause.textContent = 'Pause intro';
+    const tick = (now: number) => {
+      const t = Math.min(OPENING_SECONDS, (now - began) / 1000);
+      seek(t);
+      playFrame = t < OPENING_SECONDS ? requestAnimationFrame(tick) : 0;
+    };
+    playFrame = requestAnimationFrame(tick);
+  };
+  // Pointer and key input take over playback, except on the transport itself.
+  const interrupt = (event: Event) => {
+    if (event.type !== 'wheel' && event.target instanceof Node && film.pause.contains(event.target)
+        && (!(event instanceof KeyboardEvent) || [' ', 'Enter'].includes(event.key))) return;
+    // Keep Resume in the tab order. Hiding it on Tab can discard the browser's
+    // newly chosen focus target on the next scroll event.
+    if (playFrame) {
+      stop();
+      paused = true;
+    }
+  };
+  for (const type of TAKES_OVER) window.addEventListener(type, interrupt, { passive: true });
+  film.play.addEventListener('click', play);
+  film.pause.addEventListener('click', () => {
+    if (!playFrame) return play();
+    stop();
+    paused = true;
   });
-  const stopLeadIn = () => {
-    cancelAnimationFrame(leadIn);
-    leadIn = 0;
+  film.range.addEventListener('input', () => {
+    stop();
+    seek(film.range.valueAsNumber);
+  });
+  const skip = () => {
+    stop();
+    window.scrollTo({ top: pinned ? start + run : normalEnd, behavior: 'instant' });
+    refresh();
+    film.last.focus({ preventScroll: true });
   };
-  const playLeadIn = () => {
-    const began = performance.now();
-    const step = (now: number) => {
-      const time = Math.min(REST_SECONDS, (now - began) / 1000);
-      leadIn = time < REST_SECONDS ? requestAnimationFrame(step) : 0;
-      film.jump(time);
-    };
-    film.jump(0);
-    leadIn = requestAnimationFrame(step);
-  };
-
-  /* The hand-over */
-  const settle = () => { intro.dataset.settled = ''; };
-  // Once the card is in, drop the slant so its text renders without a transform.
-  wipe.addEventListener('transitionend', event => { if (event.target === wipe && after) settle(); });
-  const setAfter = (next: boolean, instant = false) => {
-    after = next;
-    // Deactivate the outgoing frame before a reader can tab into a covered control.
-    const losingFocus = (after ? opening : ending).contains(document.activeElement);
-    opening.inert = after;
-    ending.inert = !after;
-    // Put the wipe back on its slant without animating, so it has somewhere to leave from.
-    intro.dataset.snap = '';
-    delete intro.dataset.settled;
-    wipe.getBoundingClientRect();
-    if (!instant) delete intro.dataset.snap;
-    intro.dataset.handoff = after ? 'end' : 'open';
-    if (instant) {
-      if (after) settle();
-      wipe.getBoundingClientRect();
-      delete intro.dataset.snap;
-    }
-    if (losingFocus) (after ? endTitle : openTitle).focus({ preventScroll: true });
-    showDock(after);
-  };
-  const showDock = (visible: boolean) => {
-    if (!visible && dock.contains(document.activeElement)) openTitle.focus({ preventScroll: true });
-    dock.inert = !visible;
-    dock.toggleAttribute('data-open', visible);
-  };
-
-  /** The headline's real text box, on the opening: the ground keeps its art clear of it. */
-  const copyBox = () => {
-    const frameBox = opening.getBoundingClientRect();
-    const scene = openTitle.parentElement!;
-    const text = document.createRange();
-    text.selectNodeContents(openTitle);
-    return {
-      right: text.getBoundingClientRect().right - frameBox.left,
-      top: scene.getBoundingClientRect().top - frameBox.top,
-      inset: parseFloat(getComputedStyle(scene).paddingLeft),
-    };
-  };
+  film.skip.addEventListener('click', event => { event.preventDefault(); skip(); });
 
   /* The page ruler. The pin is part of the intro, so playing the opening moves the page playhead too. */
   const page = follower(value => dock.style.setProperty('--at', value.toFixed(5)));
@@ -205,19 +136,21 @@ export function filmstrip() {
 
   const refresh = () => {
     frame = 0;
-    const progress = pinProgress();
-    if (pinned) {
-      if (leadIn && scrollY > 2) stopLeadIn();
-      if (after && progress < HANDOVER) setAfter(false);
-      intro.toggleAttribute('data-playing', progress > 0.01);
-      if (!leadIn) {
-        // Past the pin there is nothing left to watch, so a jump lands on the finished frame.
-        if (progress === 1) film.jump(OPENING_SECONDS);
-        else film.to(openingTime(progress));
-      }
-    } else {
-      showDock(scrollY >= normalEnd - 80);
+    const time = pinned ? currentTime() : 0;
+    if (time !== lastTime) {
+      film.draw(time);
+      lastTime = time;
     }
+    if (!pinned || time >= EDIT || time === 0) paused = false;
+    const showTransport = pinned && (playFrame !== 0 || paused);
+    film.pause.hidden = !showTransport;
+    film.cue.hidden = showTransport;
+    const visible = pinned ? time >= EDIT : scrollY >= normalEnd - 80;
+    if (!visible && dock.contains(document.activeElement)) {
+      (time > .55 ? film.range : film.first).focus({ preventScroll: true });
+    }
+    dock.inert = !visible;
+    dock.toggleAttribute('data-open', visible);
 
     const position = scrollY + 2;
     const index = activeChapter(starts, position);
@@ -250,58 +183,28 @@ export function filmstrip() {
   };
 
   const measure = () => {
-    const wasPinned = pinned;
-    pinned = !reduced.matches && canPin.matches;
+    const safeArea = getComputedStyle(root);
+    const safe = parseFloat(safeArea.getPropertyValue('--safe-top')) + parseFloat(safeArea.getPropertyValue('--safe-bottom'));
+    const canPlay = !reduced.matches && canPin.matches && innerHeight - safe >= 568;
+    const switching = starts.length > 0 && canPlay !== pinned;
+    const offset = scrollY - starts[1];
+    const editing = pinned ? currentTime() >= EDIT : scrollY >= normalEnd - 80;
+    if (!canPlay && pinned) stop();
+    pinned = canPlay;
     intro.dataset.pinned = String(pinned);
-    if (pinned) {
-      const header = parseFloat(getComputedStyle(stage).top) || 0;
-      const stageHeight = opening.offsetHeight;
-      const plan = pinPlan(stageHeight + header, stageHeight, ending.offsetHeight, mobile.matches);
-      run = plan.run;
-      root.style.setProperty('--pin-run', run + 'px');
-      root.style.setProperty('--pin-overlap', plan.overlap + 'px');
-      // The slant covers a fifth of the frame's width, whatever its height. Its edge is drawn once per size.
-      const frameSize = { width: stage.clientWidth, height: stage.clientHeight };
-      const size = `${frameSize.width} ${frameSize.height} ${devicePixelRatio}`;
-      if (size !== edgeSize) {
-        edgeSize = size;
-        const slope = (0.2 * frameSize.width) / frameSize.height;
-        const reach = drawEdge(edge, { ...frameSize, slope })?.reach ?? 0;
-        root.style.setProperty('--wipe-angle', Math.atan(slope).toFixed(4) + 'rad');
-        root.style.setProperty('--wipe-reach', reach + 'px');
-      }
-      start = at(intro) - header;
-      const progress = pinProgress();
-      if (!wasPinned) setAfter(progress >= HANDOVER, true);
-      ground?.resize(copyBox());
-      intro.toggleAttribute('data-live', Boolean(ground));
-      if (!leadIn) film.jump(openingTime(progress));
-      if (!requested) {
-        requested = true;
-        createGround(canvas, media('hero.png')).then(created => {
-          ground = created;
-          if (!ground || !pinned) return;
-          ground.resize(copyBox());
-          intro.setAttribute('data-live', '');
-          // A reader who has already settled on the page should not see it start over.
-          if (!landing && scrollY < 2 && performance.now() < 2500) playLeadIn();
-          else film.jump(openingTime(pinProgress()));
-        });
-      }
-    } else {
-      stopLeadIn();
-      run = 0;
-      for (const name of ['--pin-run', '--pin-overlap']) root.style.removeProperty(name);
-      delete intro.dataset.handoff;
-      delete intro.dataset.settled;
-      intro.removeAttribute('data-live');
-      intro.removeAttribute('data-playing');
-      opening.inert = false;
-      ending.inert = false;
-      film.jump(REST_SECONDS);
-    }
+    // Three screens of travel. Use the small viewport so collapsing browser bars don't scrub the film.
+    run = pinned ? Math.round((stage.offsetHeight + parseFloat(getComputedStyle(stage).top)) * 3 / 100) * 100 : 0;
+    root.style.setProperty('--pin-run', run + 'px');
+    start = pinned ? at(intro) - parseFloat(getComputedStyle(stage).top) : 0;
+    film.measure(pinned);
+    lastTime = -1;
     normalEnd = at(ending);
     starts = chapterNodes.map((node, i) => i === 0 ? 0 : at(node));
+    // Preserve the reader's place when reduced motion changes the document height.
+    if (switching) {
+      const top = offset >= -1 ? starts[1] + offset : editing ? (pinned ? start + run : normalEnd) : 0;
+      window.scrollTo({ top, behavior: 'instant' });
+    }
     pageEnd = root.scrollHeight - innerHeight;
     // Labels are spaced by how long each chapter looks, so the pin does not stretch the intro.
     const length = root.scrollHeight - run;
@@ -314,20 +217,6 @@ export function filmstrip() {
     libraryStarts = libraryRows.map(row => at(row));
     refresh();
   };
-
-  const handoverTop = () => start + run * (HANDOVER + 0.04);
-  document.querySelector('[data-intro-end-link]')?.addEventListener('click', event => {
-    event.preventDefault();
-    if (pinned) return glide(handoverTop(), PLAY_MS);
-    window.scrollTo({ top: normalEnd, behavior: 'instant' });
-    endTitle.focus({ preventScroll: true });
-  });
-  document.querySelector('[data-replay]')?.addEventListener('click', event => {
-    event.preventDefault();
-    if (pinned) return glide(0, REPLAY_MS);
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    openTitle.focus({ preventScroll: true });
-  });
 
   // Tune and Notes land on their part of the example file and light it for a moment.
   for (const tool of dock.querySelectorAll<HTMLAnchorElement>('[data-dock-tool]')) {
@@ -342,7 +231,6 @@ export function filmstrip() {
   }
 
   dock.hidden = false;
-  showDock(false);
   window.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(refresh); }, { passive: true });
   reduced.addEventListener('change', measure);
   canPin.addEventListener('change', measure);
@@ -355,9 +243,7 @@ export function filmstrip() {
   if (landing) {
     const land = () => {
       if (landing !== ending) return landing.scrollIntoView({ behavior: 'instant' });
-      window.scrollTo({ top: pinned ? handoverTop() : normalEnd, behavior: 'instant' });
-      if (pinned) film.jump(OPENING_SECONDS);
-      endTitle.focus({ preventScroll: true });
+      skip();
     };
     // The browser goes to the link by itself until the page has loaded. Were that a glide, Chromium
     // would add what is left of it to the place set here, so links glide only once the visit has landed.

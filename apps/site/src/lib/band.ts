@@ -1,8 +1,4 @@
-/**
- * The page's one transition: a slanted band of dithered square tiles that carries what is new
- * from right to left. The numbers are measured from the approved Brand still. The Brand sweep
- * and the hand-over's leading edge both draw it.
- */
+/** The dithered band that carries a new Brand theme from right to left. */
 
 /** 4×4 ordered dither: the share of a cell's neighbourhood that fills before the cell does. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(value => (value + 0.5) / 16);

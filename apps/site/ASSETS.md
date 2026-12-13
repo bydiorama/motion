@@ -4,12 +4,21 @@ The Filmstrip media are the original files embedded on the approved Paper page [
 
 | File in `public/media/filmstrip/` | Paper asset ID |
 | --- | --- |
-| `hero.png` | `1NDSFQH292GC69VXJ7R2RPN2VM` |
+| `intro/open.png` | `3H5VZRSBAA5DM5JDM7JHTV54RG` |
+| `intro/brief.png` | `74MYK5JR53J8ARRKWE4544QYPX` |
+| `intro/source.png` | `0ZXH8MXTYRXQD4FN4SYV9M0DC2` |
+| `intro/echo.png` | `46ZYM42GMV2GYXW5V0B6DB7V1N` |
+| `intro/title.png` | `7759EKHRYP9520YMP503NSX4CC` |
+| `intro/edit.png` | `5G8C10AN07YRMHGTYAXMYAYFPH` |
+| `intro/open-mobile.png` | `70KW7AV35BS8MHHDR6WMJE68H1` |
+| `intro/brief-mobile.png` | `1D8R3P0P8J4DE0AFJZF2RRNYWM` |
+| `intro/source-mobile.png` | `6JY56EPKKDB0BRNJ948C30BC0F` |
+| `intro/echo-mobile.png` | `2F632VDRRMK7D4E21X5RXRRWCJ` |
+| `intro/title-mobile.png` | `6MFD5E264FHRARS4V277R4FHQD` |
 | `install.png` | `6JS6W2E9GXNHNZNWF0XZ70A57K` |
 | `grain.png` | `518GBXM5CRZDFEJB1ZMBYJ18R6` |
 | `craft.png` | `1VZ2MRXXYMCPX56C21CS7JRQCJ` |
 | `direction.png` | `6687JBZPNNZ3SHWYCWPYS8TM3B` |
-| `hero-end.png` | `2H01NMNZDW2ZK5JJ6KJA2G9FTE` |
 | `brief.png` | `73HR0W8XS26QC5P9PSFGQKNBEG` |
 | `review.png` | `2540DKCJB43Z51TY3KDRGXRNY2` |
 | `export.png` | `2GF419PV15DS3PH4AT6EJ7VHQZ` |
