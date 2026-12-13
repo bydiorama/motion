@@ -1,6 +1,6 @@
 ---
 import Icon from './Icon.astro';
-import { media, version } from '../lib/content';
+import { version } from '../lib/content';
 import { chapters, choices, introFilm, OPENING_SECONDS } from '../lib/opening';
 
 const layer = introFilm().scenes[0].layers[0];
@@ -9,32 +9,28 @@ const ticks = Array.from({ length: 427 }, (_, i) => `M${3 * i + .5} 16V${i % 10 
 <section class="intro-shell" id="intro" data-intro aria-label="Introduction">
   <div class="frame intro-stage" data-intro-stage>
     <div class="intro-open" data-intro-open>
-      <div class="intro-field" aria-hidden="true">
-        {['open', 'brief', 'source', 'echo', 'title', 'edit'].map((name, i) => (
-          <picture>
-            {i < 5 && <source media="(max-width: 800px)" srcset={media(`intro/${name}-mobile.png`)} />}
-            <img src={media(`intro/${name}.png`)} alt="" fetchpriority={i === 0 ? 'high' : 'low'} />
-          </picture>
-        ))}
-      </div>
-      <div class="intro-scene">
-        <p class="eyebrow">Motion library <span>{version}</span></p>
-        <h1 tabindex="-1"><b class="intro-seed">Motion</b> design<br /><span>for coding agents.</span></h1>
-        <p>Your agent turns a brief into a film in JSON. <br />Edit every move and render locally.</p>
-        <div class="intro-actions">
-          <a href="#install" class="pill pill--accent pill--on">Install Motion</a>
-          <button type="button" class="intro-play" hidden>
-            <svg width="16" height="16" aria-hidden="true"><path d="M3 2.4Q3 1 4.2 1.7L14 7.3Q15.2 8 14 8.7L4.2 14.3Q3 15 3 13.6Z" fill="currentColor" /></svg>
-            Play intro
-          </button>
-          <button hidden class="intro-grid" type="button" aria-label="Pause grid" title="Pause grid">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
-              <path d="M3 2h3v10H3zm5 0h3v10H8z" />
-              <path d="M3 1.5 12 7l-9 5.5Z" />
-            </svg>
-          </button>
-          <a href="#intro-end" class="intro-static">See the edit ↓</a>
+      <div class="intro-field" aria-hidden="true"></div>
+      <div class="intro-opening">
+        <div class="intro-scene">
+          <p class="eyebrow">Motion library <span>{version}</span></p>
+          <h1 tabindex="-1"><b class="intro-seed">Motion</b> design<br /><span>for coding agents.</span></h1>
+          <p>Your agent turns a brief into a film in JSON. <br />Edit every move and render locally.</p>
+          <div class="intro-actions">
+            <a href="#install" class="pill pill--accent pill--on">Install Motion</a>
+            <button type="button" class="intro-play" hidden>
+              <svg width="16" height="16" aria-hidden="true"><path d="M3 2.4Q3 1 4.2 1.7L14 7.3Q15.2 8 14 8.7L4.2 14.3Q3 15 3 13.6Z" fill="currentColor" /></svg>
+              Play intro
+            </button>
+            <a href="#intro-end" class="intro-static">See the edit ↓</a>
+          </div>
         </div>
+        <button hidden class="intro-grid" type="button">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+            <path d="M3 2h3v10H3zm5 0h3v10H8z" />
+            <path d="M3 1.5 12 7l-9 5.5Z" />
+          </svg>
+          <span>Pause grid</span>
+        </button>
       </div>
     </div>
     <div class="intro-story">
@@ -83,16 +79,17 @@ const ticks = Array.from({ length: 427 }, (_, i) => `M${3 * i + .5} 16V${i % 10 
     <div class="intro-end" id="intro-end" data-intro-end>
       <div class="intro-copy">
         <h2 tabindex="-1">Every move<br /><span>stays editable.</span></h2>
-        <p>Change the number of echoes to replay the title. <br /><span>The preview and local render use the same source.</span><span>Render the same film locally.</span></p>
+        <p>
+          <span role="status"></span>
+          <span>Change the number of echoes to replay the title. <br />Download the edited film as JSON.</span>
+        </p>
         <div class="intro-actions">
           <a href="#install" class="pill pill--accent pill--on">Install Motion</a>
-          <a href="/intro.film.json" download="intro.film.json" data-film-source>Film source</a>
+          <a href="/intro.film.json" download="intro.film.json" data-film-source title="Older versions of Motion may omit the outlines.">Film source</a>
         </div>
       </div>
       <div class="intro-preview">
-        <div class="intro-matte" aria-hidden="true">
-          <div><picture><img src={media('intro/echo.png')} alt="" fetchpriority="low" /></picture></div>
-        </div>
+        <div class="intro-matte" aria-hidden="true"></div>
         <div class="intro-screen" role="img" aria-label="Motion title preview">
           <div class="intro-word" aria-hidden="true">{layer.props.text}</div>
         </div>

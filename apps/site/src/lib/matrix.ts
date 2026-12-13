@@ -1,157 +1,178 @@
-import { clamp } from './position';
-import { beat } from './opening';
+import { beat, EDIT, OPENING_SECONDS } from './opening.ts';
+import { clamp } from './position.ts';
 
-/** A travelling crest with a dark trough behind it. The two sides of a fold run at
- * different speeds. All positions are in the artwork's fixed lattice, never screen pixels. */
-function ripple(phase: number) {
-  const x = .5 + .5 * Math.cos(phase);
-  const y = 1 - x;
-  return x * x * x * x - .72 * y * y * y;
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const { abs, sqrt } = Math;
+// A turn sampled to less than a tenth of a degree. Share it across all cells and frames.
+const turn = 4096 / (2 * Math.PI);
+const sine = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i / turn));
+const sin = (a: number) => sine[Math.round(a * turn) & 4095];
+const cos = (a: number) => sin(a + Math.PI / 2);
+
+// The low end meets the page ground. Only a narrow crest reaches ice white.
+const inks = [
+  [12, 13, 16], [17, 19, 40], [24, 28, 79], [34, 45, 154],
+  [52, 73, 226], [91, 119, 251], [163, 184, 255], [238, 246, 255],
+];
+const palette = new Uint8ClampedArray(256 * 3);
+for (let i = 0; i < 256; i++) {
+  const level = i / 255 * (inks.length - 1);
+  const a = Math.min(inks.length - 2, Math.floor(level));
+  for (let k = 0; k < 3; k++) palette[i * 3 + k] = mix(inks[a][k], inks[a + 1][k], level - a);
 }
 
-interface Cell { pixel: number; phase: number; depth: number; energy: number }
+interface Layout {
+  phone: boolean;
+  textTop: number;
+  preview: { x: number; y: number; width: number; height: number };
+}
 
-/** Sample one pixel per cell in the original PNG. Only the ink moves, leaving the
- * gaps and underlying glow untouched. The still is always present, including on first paint. */
-function read(img: HTMLImageElement, index: number, canvas: HTMLCanvasElement) {
-  const { naturalWidth: width, naturalHeight: height } = img;
-  const phone = width === 366;
-  const pitch = phone ? 5 : 8;
-  const columns = Math.ceil(width / pitch);
-  const rows = Math.ceil(height / pitch);
-  const sample = document.createElement('canvas');
-  sample.width = columns;
-  sample.height = rows;
-  const ctx = sample.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return;
-  canvas.width = columns;
-  canvas.height = rows;
-  canvas.style.width = 100 * columns * pitch / width + '%';
-  canvas.style.height = 100 * rows * pitch / height + '%';
-  canvas.style.maskSize = `${100 / columns}% ${100 / rows}%`;
-  // Repeat a single, transparent-edged tile across the same lattice as the PNG.
-  const tile = document.createElement('canvas');
-  tile.width = tile.height = pitch;
-  tile.getContext('2d')!.fillRect(0, 0, pitch - 1, pitch - 1);
-  canvas.style.maskImage = `url(${tile.toDataURL()})`;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(img, 0, 0, width / pitch, height / pitch);
-  const pixels = ctx.getImageData(0, 0, columns, rows).data;
-  const cells: Cell[] = [];
-  for (let i = 0; i < columns * rows; i++) {
-    const blue = pixels[i * 4 + 2];
-    if (blue < 60) continue;
-    const x = i % columns;
-    const y = Math.floor(i / columns);
-    const u = x / columns;
-    const v = y / rows;
-    const quiet = index ? 1 : phone ? 1 - beat(v, .34, .48) : beat(u, .39, .59);
-    if (!quiet) continue;
-    // The opening folds around the hollow on the right. The later fields open
-    // around the centred title. Bend the wavefronts along those same contours.
-    const dx = u - (index ? .5 : phone ? .58 : .77);
-    const dy = (v - (index ? .47 : phone ? .13 : .4)) * height / width;
-    const radius = Math.hypot(dx, dy);
-    const phase = 29 * radius + 8 * dx - 10 * dy + 1.6 * Math.sin(12 * dx + 5 * dy);
-    const depth = 1.5 * Math.sin(16 * dy - 7 * dx) + 2 * radius;
-    cells.push({ pixel: 4 * i, phase, depth, energy: quiet * clamp((blue - 52) / 118) });
+/** One folded loop in stage coordinates. Move its centre and change its curvature
+ * and aperture, never its lattice. The same surface lands in the measured Edit box. */
+export function ribbon(image: Pick<ImageData, 'width' | 'height' | 'data'>, layout: Layout, time: number, idle: number, replay: number) {
+  const { phone, textTop, preview: box } = layout;
+  const { width, height, data } = image;
+  const unfold = beat(time, .16, 1.8);
+  const curl = beat(time, 2.26, 3.91);
+  const open = beat(time, 4.27, 5.79);
+  const land = beat(time, 6, 7.07);
+  const shrink = beat(time, 7.42, EDIT);
+  // Keep the entire idle phase when the user takes over, however long they waited.
+  // Decelerate to zero through the contraction and the final hold.
+  const coast = Math.max(0, time - 7.42);
+  const clock = time - .5 * coast * coast / (OPENING_SECONDS - 7.42);
+  const phase = idle + clock * 1.16 + 1.4 * unfold + 1.7 * curl + 2.65 * open + replay * 1.5;
+  const cx = mix(mix(mix(phone ? .6 : .81, .5, unfold), phone ? 1.14 : .93, curl), .5, open);
+  const cy = mix(mix(phone ? textTop * .35 : .31, .412, unfold), phone ? .43 : .42, open);
+  const rx = mix(mix(mix(phone ? .36 : .179, .62, unfold), .213, curl), .516, open);
+  const ry = mix(mix(mix(phone ? textTop * .4 : .31, .345, unfold), .47, curl), .354, open);
+  const twist = mix(mix(.39, .16, unfold), .42, curl) - .32 * open;
+  const lean = mix(-.31, .31, unfold) - .18 * curl + .16 * sin(phase * .7);
+  const light = 1.04 - .46 * open + .19 * land - .11 * shrink + .2 * replay;
+
+  // The travelling sine displaces the spine. A second, slower turn folds the
+  // near edge over the far edge. The light follows the changing face of the fold.
+  const source = phone ? beat(time, 2.67, 3.37) * (1 - beat(time, 5, 5.55)) : 0;
+  const titleY = mix(.21, .43, beat(time, 4.33, 5.18));
+  const scaleX = 1 / mix(1, box.width, shrink);
+  const scaleY = 1 / mix(1, box.height, shrink);
+  for (let row = 0; row < height; row++) {
+    const v = ((row + .5) / height - box.y * shrink) * scaleY;
+    const dy = (v - mix(cy, .5, shrink)) / ry;
+    const bend = twist * sin(3.1 * dy + phase);
+    const floor = 1 - beat(v, .71 + .22 * shrink, .89 + .12 * shrink);
+    const above = 1 - beat(v, textTop * .72, textTop);
+    const protect = source * (1 - beat(abs(v - titleY), .067, .163));
+    for (let col = 0; col < width; col++) {
+      const u = ((col + .5) / width - box.x * shrink) * scaleX;
+      const dx = (u - cx) / rx;
+      const x = dx + bend;
+      const y = dy + dx * lean + (.18 - .09 * open) * sin(4.6 * dx - phase * 1.7 + dy);
+      let value = 0;
+      const r = sqrt(x * x + y * y);
+      if (r < 1.94 && floor > 0) {
+        const wave = sin(4 * x + 2 * y - phase * 1.6);
+        const fold = cos(4 * y - 2 * x + phase * .94);
+        const d = r - 1 + .094 * wave + .07 * fold;
+        const face = .5 + .5 * sin(3 * x + y - phase);
+        const sheet = clamp(1 - abs(d) * (1.84 + .43 * fold));
+        const rim = clamp(1 - abs(d - .13 * wave) * 7);
+        const back = clamp(1 - abs(d + .265 - .18 * fold) * 5);
+        const weave = sin(36 * x + 13 * y + wave * 4 + phase);
+        const ribs = .5 + .5 * cos(39 * d - phase * 2 + fold * 3);
+        const glint = .07 * ((row + col) % 2 - .5);
+        value = sheet * (.48 + .21 * face + .21 * ribs * weave + glint)
+          + .46 * rim * rim * (.24 + .76 * face) + .31 * back * (.65 + .35 * weave);
+        const quiet = phone ? above : beat(u, .535, .67);
+        const text = beat(abs(v - .43), .08, .23);
+        const clear = mix(mix(quiet, text, unfold), beat(u, .5, .82), curl);
+        value *= light * floor * mix(clear, beat(r, .56, .96), open);
+        if (protect) value *= 1 - protect * (1 - beat(abs(u - .5), .37, .5));
+        if (shrink) value *= mix(1, beat(Math.min(u, 1 - u, v, 1 - v), 0, .08), beat(shrink, 0, .22));
+      }
+      const ink = Math.round(255 * clamp(value)) * 3;
+      const i = 4 * (row * width + col);
+      data[i] = palette[ink];
+      data[i + 1] = palette[ink + 1];
+      data[i + 2] = palette[ink + 2];
+      data[i + 3] = 255;
+    }
   }
-  if (!cells.length) return;
-  const map = ctx.createImageData(columns, rows);
-  return (target: CanvasRenderingContext2D, seconds: number, strength: number) => {
-    // Animate one RGBA sample per occupied cell, leaving the full-size PNG intact.
-    const { data } = map;
-    for (const { pixel, phase, depth, energy } of cells) {
-      const front = ripple(phase - seconds * 2.45 + .85 * Math.sin(depth + seconds * 1.14));
-      const light = (front + .32 * ripple(depth * 2 + phase * .55 + seconds * 1.6)) * energy * strength;
-      data[pixel] = light > 0 ? 193 : 11;
-      data[pixel + 1] = light > 0 ? 217 : 16;
-      data[pixel + 2] = light > 0 ? 255 : 48;
-      data[pixel + 3] = 116 * Math.abs(light);
-    }
-    target.putImageData(map, 0, 0);
-  };
 }
 
-export function matrixLayer(picture: HTMLElement, index: number) {
-  const image = picture.querySelector('img')!;
+export function createMatrix(field: HTMLElement, toggle: HTMLButtonElement) {
   const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  let apply: ReturnType<typeof read>;
-  let source = '';
-  let last = -Infinity;
-  const paint = (seconds: number, strength: number) => {
-    if (!ctx || !image.complete || !image.naturalWidth) return;
-    if (source !== image.currentSrc) {
-      source = image.currentSrc;
-      try { apply = read(image, index, canvas); } catch { apply = undefined; }
-      if (!apply) return;
-      picture.append(canvas);
-      last = -Infinity;
-    }
-    const frame = Math.round(seconds * 30);
-    if (!apply || (frame === last && strength > 0)) return;
-    last = strength ? frame : -Infinity;
-    if (strength) apply(ctx, frame / 30, strength);
-    else ctx.clearRect(0, 0, canvas.width, canvas.height);
-  };
-  return { paint, clear: () => { canvas.remove(); source = ''; } };
-}
-
-/** The idle clock becomes the scroll clock's origin on the very first input.
- * Once the film moves, every pose including its waves is fully reversible. */
-export function createMatrix(pictures: HTMLElement[], toggle: HTMLButtonElement) {
-  const layers = pictures.map(matrixLayer);
-  let offset = 0;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let cells: ImageData | undefined;
+  let layout: Layout;
+  let idle = 0;
   let time = 0;
-  let levels: number[] = [];
-  let running = false;
-  let pinned = false;
   let paused = false;
   let last = 0;
   let timer = 0;
-  const draw = () => {
-    levels.forEach((value, i) => {
-      if (!value || levels[i + 1] === 1) return;
-      const gain = (1 - beat(time, 8.44, 10)) * (.88 + .25 * beat(time, 4.4, 5.8) - .36 * beat(time, 6, 7));
-      layers[i].paint(offset + time, gain);
-    });
-  };
+  function paint(replay = 0) {
+    if (!cells || !ctx) return;
+    ribbon(cells, layout, time, idle, replay);
+    ctx.putImageData(cells, 0, 0);
+  }
   const tick = () => {
-    if (!running) return;
     const now = performance.now();
-    offset += Math.min(80, now - last) / 1000;
+    idle += Math.min(80, now - last) / 1000;
     last = now;
-    draw();
+    paint();
     timer = window.setTimeout(tick, 40);
   };
   const sync = () => {
-    const on = pinned && time === 0 && !paused && !document.hidden && !document.querySelector('[data-menu][aria-expanded=true]');
-    if (running === on) return;
-    running = on;
+    const on = !!cells && time === 0 && !paused && !document.hidden && !document.querySelector('[data-menu][aria-expanded=true]');
+    if (Boolean(timer) === on) return;
     clearTimeout(timer);
-    if (running) {
+    timer = 0;
+    if (on) {
       last = performance.now();
-      tick();
+      timer = window.setTimeout(tick, 40);
     }
   };
   toggle.addEventListener('click', () => {
     paused = !paused;
-    toggle.setAttribute('aria-label', toggle.title = paused ? 'Resume grid' : 'Pause grid');
+    toggle.querySelector('span')!.textContent = paused ? 'Resume grid' : 'Pause grid';
     toggle.toggleAttribute('data-paused', paused);
     sync();
   });
   document.addEventListener('visibilitychange', sync);
   const menu = document.querySelector('[data-menu]');
   if (menu) new MutationObserver(sync).observe(menu, { attributes: true, attributeFilter: ['aria-expanded'] });
-  for (const picture of pictures) picture.querySelector('img')!.addEventListener('load', () => { if (pinned) draw(); });
-  return (t: number, values: number[], pin: boolean) => {
-    if (pinned && !pin) layers.forEach(layer => layer.clear());
-    pinned = pin;
-    time = t;
-    levels = values;
-    sync();
-    if (pin) draw();
-    return offset + time;
+  return {
+    measure(pin: boolean, screen: HTMLElement, phone: boolean, scene: HTMLElement) {
+      toggle.hidden = !pin || !ctx;
+      if (!pin || !ctx) {
+        cells = undefined;
+        canvas.remove();
+        sync();
+        return;
+      }
+      const stage = field.getBoundingClientRect();
+      const cut = screen.getBoundingClientRect();
+      const pitch = Math.max(phone ? 5 : 8, Math.round(stage.height / 128));
+      canvas.width = Math.ceil(stage.width / pitch);
+      canvas.height = Math.ceil(stage.height / pitch);
+      const w = canvas.width * pitch;
+      const h = canvas.height * pitch;
+      layout = {
+        phone,
+        textTop: Math.min(.42, (scene.getBoundingClientRect().top - stage.top) / h),
+        preview: { x: (cut.left - stage.left) / w, y: (cut.top - stage.top) / h, width: cut.width / w, height: cut.height / h },
+      };
+      field.style.setProperty('--pitch', pitch + 'px');
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      cells = ctx.createImageData(canvas.width, canvas.height);
+      field.append(canvas);
+    },
+    seek(t: number, replaying: boolean) {
+      time = t;
+      sync();
+      if (!replaying) paint();
+    },
+    replay: paint,
   };
 }

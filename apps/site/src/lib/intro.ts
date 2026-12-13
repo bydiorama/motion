@@ -1,4 +1,4 @@
-import { createMatrix, matrixLayer } from './matrix';
+import { createMatrix } from './matrix';
 import { buildEcho } from './echo';
 import { beat, chapters, choices, EDIT, introFilm, OPENING_SECONDS, timecode, type Copies } from './opening';
 import { activeChapter, clamp } from './position';
@@ -17,22 +17,27 @@ function fade(node: HTMLElement, amount: number, y = 0) {
  * Only the preview has its own clock, and only after an explicit user action. */
 export function createIntro(stage: HTMLElement) {
   const get = <T extends HTMLElement = HTMLElement>(selector: string) => stage.querySelector<T>(selector)!;
-  const opening = get('.intro-scene');
+  const opening = get('.intro-opening');
   const story = get('.intro-story');
   const brief = get('.intro-brief');
   const subject = get('.intro-subject');
   const file = get('.intro-file');
   const copy = get('.intro-copy');
   const screen = get('.intro-screen');
-  const matte = get('.intro-matte');
   const editor = get('.intro-editor');
   const word = get('.intro-word');
   const link = get<HTMLAnchorElement>('[data-film-source]');
+  const note = get('.intro-copy [role="status"]');
+  let noteTimer = 0;
+  link.addEventListener('click', () => {
+    // Leave the native download and keyboard focus alone.
+    note.textContent = link.title;
+    clearTimeout(noteTimer);
+    noteTimer = window.setTimeout(() => { note.textContent = ''; }, 8000);
+  });
   const count = get('[data-count]');
-  const fields = [...stage.querySelectorAll<HTMLElement>('.intro-field picture')];
   const grid = get<HTMLButtonElement>('.intro-grid');
-  const matrix = createMatrix(fields, grid);
-  const inset = matrixLayer(get('.intro-matte picture'), 3);
+  const matrix = createMatrix(get('.intro-field'), grid);
   const seed = get('.intro-seed');
   const timeline = get('.intro-timeline');
   const range = get<HTMLInputElement>('input');
@@ -52,14 +57,13 @@ export function createIntro(stage: HTMLElement) {
   let echo = buildEcho(word, copies);
   let previewTime: number | undefined;
   let replayFrame = 0;
-  let waveTime = 0;
   const stopReplay = () => {
     if (!replayFrame) return;
     cancelAnimationFrame(replayFrame);
     replayFrame = 0;
     previewTime = echo.duration;
     echo.seek(previewTime, mobile.matches, 1);
-    inset.clear();
+    matrix.replay(0);
   };
   new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) stopReplay(); }).observe(screen);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopReplay(); });
@@ -71,8 +75,8 @@ export function createIntro(stage: HTMLElement) {
       previewTime = reduced.matches ? echo.poster : clamp((now - start) / 1000, 0, echo.duration);
       echo.seek(previewTime, mobile.matches, 1);
       if (!reduced.matches) {
-        const strength = beat(previewTime, 0, .24) * (1 - beat(previewTime, .83, echo.duration));
-        inset.paint(waveTime + previewTime, strength);
+        const strength = beat(previewTime, 0, .61) * (1 - beat(previewTime, .61, echo.duration));
+        matrix.replay(strength);
       }
       replayFrame = !reduced.matches && previewTime < echo.duration ? requestAnimationFrame(step) : 0;
     };
@@ -109,7 +113,7 @@ export function createIntro(stage: HTMLElement) {
     pinned = pin;
     play.hidden = !pin;
     brief.style.transform = '';
-    grid.hidden = !pin;
+    matrix.measure(pin, screen, mobile.matches, get('.intro-scene'));
     marks = [seed, get('[data-mark="brief"]'), get('[data-mark="source"]'), get('[data-mark="stage"]'), screen].map(mark);
   };
 
@@ -163,29 +167,7 @@ export function createIntro(stage: HTMLElement) {
     copy.inert = editor.inert = !edit;
     timeline.inert = !pinned || edit;
 
-    const fieldTime = pinned ? t : 0;
-    const unfold = beat(fieldTime, 0, 1.66);
-    const write = beat(fieldTime, 2.3, 3.72);
-    const open = beat(fieldTime, 4.25, 5.82);
-    const resolve = beat(fieldTime, 5.82, 6.96);
-    // Unfold from the right rail, then open out around the title. All six grounds
-    // are the original pixel fields, independent of text, rules and controls.
-    const levels = [1, unfold, write, open, resolve, pinned ? shrink : 0];
-    fields.forEach((field, i) => {
-      const k = levels[i];
-      // The phone Edit has a bare ground. Let its last field recede into the inset.
-      if (i === 4) field.style.opacity = mobile.matches ? String(1 - shrink) : '';
-      field.style.visibility = k && levels[i + 1] !== 1 ? 'inherit' : 'hidden';
-      // A soft front crosses stationary cells. In the Echo shot it rises with the title.
-      const edge = k * 160 - 60;
-      const direction = i === 3 ? 'to top' : i === 5 ? 'to right' : 'to left';
-      field.style.maskImage = k > 0 && k < 1
-        ? `linear-gradient(${direction}, #000 ${edge}%, transparent ${edge + 60}%)` : '';
-    });
-
-    waveTime = matrix(t, levels, pinned);
-    if (!pinned) inset.clear();
-    else if (shrink && !replayFrame) inset.paint(waveTime, .8 * (1 - beat(t, EDIT, OPENING_SECONDS)));
+    if (pinned) matrix.seek(t, replayFrame !== 0 && edit);
     opening.style.opacity = String(pinned ? 1 - beat(t, .35, .81) : 1);
     story.style.visibility = pinned && t > 1.24 && t < 5.18 ? '' : 'hidden';
     const drop = beat(t, 2.35, 2.98);
@@ -197,7 +179,6 @@ export function createIntro(stage: HTMLElement) {
     if (!mobile.matches && travel) file.style.transform = `translateX(${travel * 240}px)`;
     copy.style.opacity = String(beat(t, 7.94, EDIT));
     fade(editor, beat(t, 7.99, EDIT));
-    fade(matte, shrink);
     stage.toggleAttribute('data-transit', !edit);
     drawWord(t, shrink);
     fade(timeline, 1 - handoff, handoff * 22);

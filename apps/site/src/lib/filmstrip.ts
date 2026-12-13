@@ -143,6 +143,7 @@ export function filmstrip() {
 
   const refresh = () => {
     frame = 0;
+    const y = scrollY;
     const time = pinned ? currentTime() : 0;
     if (time !== lastTime) {
       film.draw(time);
@@ -152,13 +153,13 @@ export function filmstrip() {
     const showTransport = pinned && (playFrame !== 0 || paused);
     film.pause.hidden = !showTransport;
     film.cue.hidden = showTransport;
-    const visible = pinned ? time >= EDIT : scrollY >= normalEnd - 80;
+    const visible = pinned ? time >= EDIT : y >= normalEnd - 80;
     if (!visible && dock.contains(document.activeElement)) {
       (time > .55 ? film.range : film.first).focus({ preventScroll: true });
     }
     // The ruler transfer is a scrubbed part of the shot, including on reverse.
+    const transfer = beat(time, 8.23, EDIT);
     if (pinned) {
-      const transfer = beat(time, 8.23, EDIT);
       dock.style.transform = `translateY(${(1 - transfer) * 100}%)`;
       dock.style.visibility = transfer ? 'visible' : 'hidden';
     } else {
@@ -167,7 +168,7 @@ export function filmstrip() {
     dock.inert = !visible;
     dock.toggleAttribute('data-open', visible);
 
-    const position = scrollY + 2;
+    const position = y + 2;
     const index = activeChapter(starts, position);
     if (index !== section) {
       section = index;
@@ -178,9 +179,13 @@ export function filmstrip() {
         else link.removeAttribute('aria-current');
       });
     }
-    const spot = pageSpot(scrollY);
-    if (reduced.matches) page.jump(spot);
-    else page.to(spot);
+    // Skip updates to the hidden ruler. Match the intro clock during handoff,
+    // then let the follower ease normal page scrolling.
+    if (!pinned || transfer) {
+      const spot = pageSpot(y);
+      if (reduced.matches || (pinned && time < OPENING_SECONDS)) page.jump(spot);
+      else page.to(spot);
+    }
     const libraryIndex = activeChapter(libraryStarts, position + 40);
     if (libraryIndex !== libraryExample) {
       libraryExample = libraryIndex;

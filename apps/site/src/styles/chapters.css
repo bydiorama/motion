@@ -338,9 +338,9 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
 .craft-statement { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: end; gap: 40px; min-height: 494px; padding: 64px var(--inset); overflow: hidden; }
 .craft-statement .stage-tiles { object-position: center top; }
 .craft-statement::before { content: ''; position: absolute; z-index: -1; inset: 0; background: url('/media/filmstrip/craft.png') center top / cover no-repeat; }
-.craft-statement p:first-child { max-width: 1000px; color: var(--ui-text-primary); font: 300 clamp(30px, 2.78vw, 40px) / 1.25 var(--ui-font-display); letter-spacing: -.028em; }
-.craft-statement p:first-child span { color: #9c918a; }
-.craft-statement p:last-child { color: #b8ada6; font: 500 15px / 20px var(--ui-font-body); }
+.craft-statement__quote { max-width: 1000px; color: var(--ui-text-primary); font: 300 clamp(30px, 2.78vw, 40px) / 1.25 var(--ui-font-display); letter-spacing: -.028em; }
+.craft-statement__quote span { color: #9c918a; }
+.craft-statement__byline { color: #b8ada6; font: 500 15px / 20px var(--ui-font-body); }
 .questions-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .setup { display: flex; justify-content: space-between; flex-direction: column; gap: 48px; padding-block: 40px; border-right: var(--line); }
 .setup .section-head { padding-block: 0; }
@@ -498,7 +498,7 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
   .craft-rules__arrow i { transform: rotate(90deg); }
   .craft-rules li:nth-child(n) > .craft-rules__rule { gap: 14px; border-bottom: var(--edge); border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg); font-size: 18px; line-height: 25px; }
   .craft-statement { gap: 28px; min-height: 446px; padding: 48px var(--inset) 44px; }
-  .craft-statement p:first-child { font-size: clamp(26px, 6.67vw, 34px); line-height: 1.3077; letter-spacing: -.025em; }
+  .craft-statement__quote { font-size: clamp(26px, 6.67vw, 34px); line-height: 1.3077; letter-spacing: -.025em; }
   .questions-body { grid-template-columns: minmax(0, 1fr); }
   .setup { border: 0; gap: 28px; }
   .setup dl { padding: 4px 18px; border-radius: 20px; box-shadow: inset 0 1px 0 #ffffff0f, 0 24px 48px -24px #00000080; }
