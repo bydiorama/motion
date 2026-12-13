@@ -521,7 +521,8 @@ p.terminal__line, .terminal__line.chosen, .terminal__rows dt, .terminal__status 
   .direction-file .terminal__bar { padding-inline: 12px; font-size: 11px; }
   .tune { grid-template-columns: minmax(0, 1fr); }
   .segmented { width: 112px; }
-  .tune > .tune__changed:not(.tune__choice) { grid-template: 'label' 24px 'value' 24px 'control' 36px / minmax(0, 1fr); }
-  .tune__changed .tune__value { justify-content: start; padding-left: 14px; }
+  /* The demo resets blocks.hold after loading. Keep its row tall so links below stay put. */
+  .tune > :is(.tune__changed, [data-hold=blocks]) { grid-template: 'label' 24px 'value' 24px 'control' 36px / minmax(0, 1fr); }
+  :is(.tune__changed, [data-hold=blocks]) .tune__value { justify-content: start; padding-left: 14px; }
   .direction-notes__head { flex-wrap: wrap; gap: 6px 8px; }
 }
