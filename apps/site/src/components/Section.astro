@@ -5,6 +5,7 @@ const { id } = Astro.props;
 const index = sections.findIndex(([key]) => key === id);
 const label = sections[index][1];
 ---
+<div class="chapter-space" aria-hidden="true"></div>
 <section id={id} class:list={['chapter', 'chapter--' + id]} aria-labelledby={id + '-title'}>
   <div class="chapter-band" aria-hidden="true">
     <!-- The spaces are part of the label: it sets on the mono grid. -->

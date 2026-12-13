@@ -51,6 +51,7 @@
   --dock-reserve: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px));
   --stage-height: calc(100svh - var(--nav-height));
   --pin-run: clamp(116px, 18svh, 168px);
+  --section-gap: clamp(64px, 6.667vw, 96px);
   --head-size: clamp(42px, 4vw, 56px);
   --line: var(--ui-stroke-default) solid var(--ui-border-subtle);
   --frame-width: min(calc(100% - var(--gutter) * 2), 1344px);
@@ -161,16 +162,18 @@ code, .mono { font-family: var(--film-mono); }
 .chapter-band__inner::after { content: ''; position: absolute; left: 50%; inset-block: 0; border-left: var(--line); pointer-events: none; }
 .chapter__body, .intro-stage, .site-footer__inner, .site-header__inner { border-inline: var(--line); position: relative; }
 /* A notch wherever a rail meets a full-width rule: one pair to each rule of the header, the bands and the footer. */
-.chapter-band, .site-header, .site-footer { position: relative; }
-.chapter-band::before, .chapter-band::after, .site-header::after, .site-footer::before, .site-footer::after {
+.chapter-band, .chapter-space, .site-header, .site-footer { position: relative; }
+.chapter-band::before, .chapter-band::after, .chapter-space::before, .site-header::after, .site-footer::before, .site-footer::after {
   --notch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0C5 3.2 6.8 5 10 5C6.8 5 5 6.8 5 10C5 6.8 3.2 5 0 5C3.2 5 5 3.2 5 0Z'/%3E%3C/svg%3E");
   content: ''; position: absolute; z-index: 1; left: calc(50% - var(--frame-width) / 2 - 5px); width: calc(var(--frame-width) + 9px); height: 10px;
   background: var(--ui-border-default); pointer-events: none;
   -webkit-mask: var(--notch) 0 0 / 10px 10px no-repeat, var(--notch) 100% 0 / 10px 10px no-repeat;
   mask: var(--notch) 0 0 / 10px 10px no-repeat, var(--notch) 100% 0 / 10px 10px no-repeat;
 }
-.chapter-band::before, .site-footer::before { top: -6px; }
+.chapter-band::before, .chapter-space::before, .site-footer::before { top: -6px; }
 .chapter-band::after, .site-header::after, .site-footer::after { bottom: -5px; }
+/* Between two sections the rails stop: the rule that closes one, open ground, then the next band's own rule. */
+.chapter-space { height: calc(var(--section-gap) + var(--ui-stroke-default)); border-top: var(--line); }
 .section-head {
   display: grid; grid-template-columns: minmax(0, 1fr) min(30%, 380px); gap: var(--ui-space-xl); align-items: end;
   padding: clamp(48px, 4.45vw, 64px) var(--inset) clamp(36px, 4.45vw, 64px);
@@ -205,7 +208,11 @@ code, .mono { font-family: var(--film-mono); }
 [data-live] .intro-still { opacity: 0; }
 .intro-scene, .intro-timeline { position: relative; }
 .intro-scene { display: grid; gap: var(--ui-space-2xl); padding-inline: var(--inset); }
-.intro-scene .eyebrow { display: flex; gap: 10px; align-items: center; }
+.intro-scene .eyebrow { display: flex; gap: 10px; align-items: center; color: var(--film-soft); }
+/* On a wide, low screen the brightest cells of the art pass behind the label, where no grey is legible: it brings its own ground. */
+@media (min-width: 1100px) and (max-height: 899px) {
+  .eyebrow__text { margin: -3px -6px; padding: 3px 6px; border-radius: var(--ui-radius-sm); background: var(--ui-bg-base); }
+}
 .time-chip {
   background: var(--ui-bg-muted); color: var(--film-code); padding: 2px 6px; border-radius: var(--ui-radius-sm);
   font: 500 12px / 16px var(--film-mono); letter-spacing: normal; text-transform: none;
@@ -297,8 +304,8 @@ code, .mono { font-family: var(--film-mono); }
 :root:has([data-pinned='true']) .site-header { position: sticky; top: 0; pointer-events: auto; }
 [data-pinned='true'] { position: relative; z-index: 0; margin-bottom: calc(-1 * var(--pin-overlap)); scroll-margin-top: var(--nav-height); }
 [data-pinned='true']::after { content: ''; display: block; height: var(--pin-run); }
-/* The next chapter rides up over the stage, so its rule closes the end frame under its content. */
-[data-pinned='true'] + * { position: relative; z-index: 1; background: var(--ui-bg-base); }
+/* The space and the next chapter ride up over the stage, so the space's rule closes the end frame under its content. */
+[data-pinned='true'] + .chapter-space, [data-pinned='true'] + .chapter-space + * {position: relative; z-index: 1; background: var(--ui-bg-base); }
 [data-pinned='true'] .intro-stage {
   position: sticky; top: var(--nav-height); display: grid; grid-template-areas: 'scene';
   min-height: var(--stage-height); overflow: clip; isolation: isolate;
