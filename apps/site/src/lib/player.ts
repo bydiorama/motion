@@ -100,15 +100,18 @@ export function createPlayer(sequences: readonly StageSequence[]) {
   return {
     /** Looks again after something has loaded. */
     look: lookSoon,
-    /** Plays one now, from its start, because the visitor asked. */
-    ask(sequence: StageSequence) {
-      const asked = director.ask(sequences.indexOf(sequence));
+    /** Plays one now because the visitor asked, from its start unless it is to go on from its frame. */
+    ask(sequence: StageSequence, how?: { goOn: boolean }) {
+      director.ask(sequences.indexOf(sequence), how);
       look();
-      return asked;
+    },
+    /** Stops one on its frame because the visitor asked. */
+    stop(sequence: StageSequence) {
+      director.stop(sequences.indexOf(sequence));
+      look();
     },
     /** Puts one back to rest, because something else takes its place. */
     drop: (sequence: StageSequence) => director.drop(sequences.indexOf(sequence)),
-    plays: (sequence: StageSequence) => director.phase(sequences.indexOf(sequence)) === 'playing',
   };
 }
 export type Player = ReturnType<typeof createPlayer>;

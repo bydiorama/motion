@@ -18,10 +18,12 @@
 }
 .rail__frame > img, .rail__clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .rail__bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--ui-bg-accent); transform-origin: 0 50%; }
-/* Shown to a pointer over its card and to the keyboard; a finger always sees it. */
-.rail__frame .rail__play { position: absolute; right: 16px; bottom: 16px; background-color: var(--film-glass-deep); transition: opacity var(--ui-motion-standard), transform var(--ui-motion-micro); }
+/* Shown while its clip plays, to a pointer over its card and to the keyboard; a finger always sees it. */
+.rail__frame .rail__play { position: absolute; display: grid; place-items: center; right: 16px; bottom: 16px; background-color: var(--film-glass-deep); transition: opacity var(--ui-motion-standard), transform var(--ui-motion-micro); }
+.rail__play svg { grid-area: 1 / 1; transition: opacity var(--ui-motion-micro), transform var(--ui-motion-micro); }
+.rail__play:not([data-playing]) svg:last-child, .rail__play[data-playing] svg:first-child { opacity: 0; transform: scale(.25); }
 @media (hover: hover) {
-  .rail__frame:not(:hover) .rail__play:not(:focus-visible) { opacity: 0; }
+  .rail__frame:not(:hover) .rail__play:not(:focus-visible, [data-playing]) { opacity: 0; }
 }
 .rail__item figcaption, .rail__caption { display: grid; gap: 6px; padding: 18px 4px 0; }
 .rail__item h3 { color: var(--film-bright); font: 550 18px / 24px var(--ui-font-display); letter-spacing: -.015em; }
@@ -69,7 +71,8 @@
 /* The live film covers the frame as its stills do, in the weight this page sets its headlines in.
    Without a minimum width, WebKit would widen it to the film's own 1920px. */
 .theme-preview__film { --ui-weight-bold: 300; position: absolute; top: 0; left: 50%; width: calc(100% * (459 * 16) / (776 * 9)); min-width: 0; height: 100%; transform: translateX(-50%); }
-.theme-preview__waiting { position: absolute; inset: 0; }
+/* The library uncovers its words at 40% and brightens them as they land. Here the blocks uncover finished letters. */
+.theme-preview__film [data-layer='lines'] > span > span:first-child { opacity: 1 !important; }
 .theme-preview figcaption { display: flex; justify-content: space-between; gap: 8px; padding: 16px 4px 0; color: var(--film-code); font: 13px / 16px var(--film-mono); white-space: nowrap; }
 .theme-preview figcaption b { margin-left: 16px; color: var(--ui-bg-accent); font-weight: 400; }
 .theme-preview__turn { color: var(--film-quiet); }

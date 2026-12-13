@@ -6,6 +6,8 @@ import { loadFilm, mountFilm, type FilmName, type Mounted } from './film';
 import { reduced } from './motion';
 import type { StageSequence } from './player';
 import { clamp } from './position';
+import { createReel, type Clip as Playable } from './reel';
+import { showing, START } from './sequence';
 
 export interface Rail {
   root: HTMLElement;
@@ -17,15 +19,15 @@ export interface Rail {
 }
 /** What the rail asks of the player. */
 export interface Stagehand {
-  ask(sequence: StageSequence): boolean;
+  ask(sequence: StageSequence, how?: { goOn: boolean }): void;
+  stop(sequence: StageSequence): void;
   drop(sequence: StageSequence): void;
-  plays(sequence: StageSequence): boolean;
 }
 
-interface Clip extends StageSequence {
-  ready(): boolean;
-  clock: NonNullable<StageSequence['clock']>;
-  load(): Promise<void>;
+interface Clip extends Playable {
+  frame: HTMLElement;
+  /** Its round button: Pause while the clip moves, Play otherwise. */
+  button: HTMLButtonElement;
 }
 
 /** A silent clip over its card's still. The still shows until the clip has drawn a frame. */
@@ -46,7 +48,8 @@ function clip(frame: HTMLElement): Clip {
   let loading: Promise<void> | null = null;
   let failed = false;
   return {
-    stage: frame, controls: null, manual: true,
+    frame,
+    button: frame.querySelector<HTMLButtonElement>('[data-play]')!,
     name: frame.dataset.title!,
     get length() { return video.duration || 1; },
     load: () => loading ??= new Promise(resolve => {
@@ -55,14 +58,13 @@ function clip(frame: HTMLElement): Clip {
       video.src = frame.dataset.clip!;
     }),
     ready: () => video.readyState > 0 && !failed,
-    clock: {
-      run(on) {
-        if (!on) return video.pause();
-        // Where the browser will not play it, the still stands.
-        video.play().catch((error: Error) => { failed = error.name !== 'AbortError'; });
-      },
-      now: () => failed || video.ended ? Infinity : video.currentTime,
+    failed: () => failed,
+    run(on) {
+      if (!on) return video.pause();
+      // Where the browser will not play it, the still stands.
+      video.play().catch((error: Error) => { failed = error.name !== 'AbortError'; });
     },
+    now: () => failed || video.ended ? Infinity : video.currentTime,
     seek(time) {
       if (time <= 0) {
         if (video.currentTime) video.currentTime = 0;
@@ -84,22 +86,38 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
   const clips = [...rail.root.querySelectorAll<HTMLElement>('[data-clip]')].map(clip);
   const starter = rail.root.querySelector<HTMLElement>('[data-starter]')!;
 
-  /* The section arrives: the card in front plays once. */
-  let front = clips[0];
-  const inFront = () => clips[rail.current()];
-  const arrival: StageSequence = {
-    stage: clips[0].stage, controls: null, anytime: true,
-    name: () => front.name as string,
-    get length() { return front.length; },
-    prepare: () => inFront()?.load(),
-    ready: () => inFront()?.ready() ?? false,
-    clock: { run: on => front.clock.run(on), now: () => front.clock.now() },
-    seek(time) {
-      if (time <= 0) front = inFront() ?? front;
-      front.seek(time);
-    },
-    rest: () => front.rest?.(),
+  /* The section arrives: the cards in view play once, from the left. */
+  const dock = document.querySelector<HTMLElement>('[data-dock]');
+  /** Enough of a card shows, by the player's own measure: between the frame's sides, and clear of the dock. */
+  const inView = ({ frame }: Clip) => {
+    const { top, bottom, left, right, width, height } = frame.getBoundingClientRect();
+    const sides = rail.root.getBoundingClientRect();
+    const view = innerHeight - (dock?.offsetHeight ?? 0);
+    return showing({ top: left - sides.left, bottom: right - sides.left }, sides.width) >= START * width
+      && showing({ top, bottom }, view) >= START * Math.min(height, view);
   };
+  const reel = createReel(clips, {
+    front: () => clips[rail.current()],
+    showing: () => clips.filter(inView),
+    hidden: () => document.hidden,
+    time: () => performance.now() / 1000,
+    onChange: moving => clips.forEach(({ button, name }, i) => {
+      const plays = clips[i] === moving;
+      button.toggleAttribute('data-playing', plays);
+      button.setAttribute('aria-label', (plays ? 'Pause ' : 'Play ') + name);
+    }),
+  });
+  /** The clip the visitor paused. Its button takes it on from there. */
+  let held: Clip | null = null;
+  const clipRun: StageSequence = {
+    ...reel.sequence, stage: clips[0].frame, controls: null, anytime: true,
+    rest() {
+      held = null;
+      reel.sequence.rest();
+    },
+  };
+  // A press anywhere on the rail, such as a swipe or its arrows, takes over.
+  rail.root.addEventListener('pointerdown', reel.finish, { passive: true });
 
   /* A starter film, running in its thumbnail. One is mounted at a time. */
   let film: Mounted | null = null;
@@ -124,16 +142,27 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
     },
   };
 
-  const all = [arrival, ...clips, row];
   let wanted: object | null = null;
-  const clear = (except?: StageSequence) => { for (const each of all) if (each !== except) stagehand.drop(each); };
-  const busy = (which: Clip) => stagehand.plays(which) || (front === which && stagehand.plays(arrival));
+  const clear = () => { for (const each of [clipRun, row]) stagehand.drop(each); };
   const play = async (which: Clip) => {
     wanted = which;
     await which.load();
-    if (wanted !== which) return;
-    clear(which);
-    stagehand.ask(which);
+    if (wanted !== which || !which.ready()) return;
+    const goOn = held === which;
+    held = null;
+    stagehand.drop(row);
+    reel.cue(which);
+    stagehand.ask(clipRun, { goOn });
+  };
+  const pause = (which: Clip) => {
+    wanted = null;
+    held = which;
+    stagehand.stop(clipRun);
+  };
+  /** A clip that is playing carries on, as the last of its run. */
+  const turnTo = (which: Clip) => {
+    if (reel.plays(which)) reel.finish();
+    else play(which);
   };
   /** `most`: how many seconds of the film to run. */
   const run = async (link: HTMLElement, most = Infinity) => {
@@ -190,10 +219,10 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
     });
   };
   clips.forEach((each, i) => {
-    pointed(rail.cards[i], () => { if (!busy(each)) play(each); });
-    const button = each.stage.querySelector<HTMLButtonElement>('[data-play]')!;
-    button.hidden = false;
-    button.addEventListener('click', () => play(each));
+    // One that was paused waits for its button.
+    pointed(rail.cards[i], () => { if (held !== each) turnTo(each); });
+    each.button.hidden = false;
+    each.button.addEventListener('click', () => reel.plays(each) ? pause(each) : play(each));
   });
   for (const link of starter.querySelectorAll<HTMLElement>('[data-starter-film]')) {
     let soon: ReturnType<typeof setTimeout>;
@@ -217,12 +246,11 @@ export function films(rail: Rail, stagehand: Stagehand): StageSequence[] {
   let introduced = false;
   rail.onSettle(card => {
     if (reduced.matches) return;
-    if (clips[card]) {
-      if (!busy(clips[card])) play(clips[card]);
-    } else if (!introduced) {
-      introduced = true;
-      run(starter.querySelector<HTMLElement>('[data-starter-film=craft-reel]')!, 4.6);
-    }
+    if (clips[card]) return turnTo(clips[card]);
+    stagehand.drop(clipRun);
+    if (introduced) return;
+    introduced = true;
+    run(starter.querySelector<HTMLElement>('[data-starter-film=craft-reel]')!, 4.6);
   });
-  return all;
+  return [clipRun, row];
 }

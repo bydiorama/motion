@@ -104,7 +104,7 @@ export function drift() {
   measure();
 }
 
-/* Install: the title's words rise over themselves, and further down the arc draws from left to right. */
+/* Install: the title's words rise into view, and further down the arc draws from left to right. */
 function title(heading: HTMLElement): StageSequence {
   const words = document.createElement('span');
   words.textContent = heading.textContent;
@@ -122,7 +122,8 @@ function title(heading: HTMLElement): StageSequence {
     stage: heading, length: LENGTH, name: maskReveal.slug,
     seek(time) {
       rising.hidden = time >= LENGTH;
-      words.style.opacity = rising.hidden ? '' : (DIM * (1 - progress(time, LENGTH * 0.2, LENGTH * 0.5, even))).toFixed(3);
+      // The heading keeps its place and its text for a screen reader, and shows nothing of its own meanwhile.
+      words.style.opacity = rising.hidden ? '' : '0';
       if (rising.hidden) return;
       if (!move) {
         rising.style.cssText = '';

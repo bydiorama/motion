@@ -16,7 +16,7 @@ export interface Place {
 }
 
 export interface Sequence {
-  /** Seconds. */
+  /** Seconds. `Infinity` where its own clock says when it is over. */
   length: number;
   /** Draws the stage at a time. `seek(length)` is the resting frame. */
   seek(time: number): void;
@@ -46,11 +46,11 @@ export interface Moment {
 }
 
 /** How much of a stage has to show before it starts: its own height, or the view's if it is taller. */
-const START = 0.6;
+export const START = 0.6;
 /** A long gap between frames, such as a hidden tab, counts as one slow frame. A frame dated before the start counts as none. */
 const LONGEST_FRAME = 0.064;
 
-const showing = ({ top, bottom }: Edges, view: number) => Math.max(0, Math.min(bottom, view) - Math.max(top, 0));
+export const showing = ({ top, bottom }: Edges, view: number) => Math.max(0, Math.min(bottom, view) - Math.max(top, 0));
 const offMiddle = ({ top, bottom }: Edges, view: number) => Math.abs((top + bottom) / 2 - view / 2);
 
 export function createDirector(sequences: readonly Sequence[], onName: (name: string | null) => void = () => {}) {
@@ -171,15 +171,23 @@ export function createDirector(sequences: readonly Sequence[], onName: (name: st
       if (!playing) tell(null);
     },
 
-    /** The visitor asked for this one: it plays from the start, ahead of the others. */
-    ask(index: number) {
+    /** The visitor asked for this one: it plays ahead of the others, from the start unless told to go on. */
+    ask(index: number, { goOn = false } = {}) {
       const item = items[index];
       if (item.sequence.ready?.() === false) return false;
       halt(item, 'paused');
-      draw(item, 0);
+      if (!goOn) draw(item, 0);
       item.asked = true;
       run(item);
       return true;
+    },
+
+    /** The visitor stopped this one: its frame stays until it leaves the screen, with reduced motion too. */
+    stop(index: number) {
+      const item = items[index];
+      halt(item, 'done');
+      item.asked = true;
+      if (!playing) tell(null);
     },
   };
 }

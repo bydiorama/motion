@@ -14,7 +14,7 @@ import { studioFilms, starterFilms, media, links } from '../lib/content';
           <figure>
             <div class="rail__frame" data-clip={media(clip)} data-title={title}>
               <img src={media(still)} alt={alt} loading="lazy" decoding="async" width={width} height={height} />
-              <button type="button" class="circle rail__play" aria-label={'Play ' + title} data-play hidden><Icon name="Play" /></button>
+              <button type="button" class="circle rail__play" aria-label={'Play ' + title} data-play hidden><Icon name="Play" /><Icon name="Pause" /></button>
             </div>
             <figcaption><h3>{title}</h3><p>{label}, {ratio}</p></figcaption>
           </figure>

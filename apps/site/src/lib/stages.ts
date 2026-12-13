@@ -120,12 +120,7 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
   host.className = 'theme-preview__film';
   host.setAttribute('aria-hidden', 'true');
   host.hidden = true;
-  // The scene opens on an empty frame, so its words wait dim and go as the first block grows.
-  const waiting = new Image();
-  waiting.className = 'theme-preview__waiting';
-  waiting.alt = '';
-  waiting.hidden = true;
-  image.parentElement!.append(host, waiting);
+  image.parentElement!.append(host);
   /** `type/block-reveal` on three lines, as long as the library makes it. */
   const SCENE = 2.05;
   const SWEEP = SCENE + 0.5;
@@ -137,7 +132,6 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
     stage: image.parentElement!, controls: root, scope: root.closest<HTMLElement>('.chapter')!, length: LENGTH,
     name: time => time < SWEEP ? 'type/block-reveal' : 'craft-reel',
     async prepare() {
-      waiting.src = start;
       await sweep.prepare(start, end);
       still = true;
       const reel = await loadFilm('craft-reel');
@@ -149,9 +143,6 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
     ready: () => still && film !== null,
     seek(time) {
       host.hidden = time >= SWEEP;
-      const words = DIM * (1 - progress(time, 0, 0.35, even));
-      waiting.hidden = words === 0;
-      waiting.style.opacity = words.toFixed(3);
       if (time < SWEEP) film?.seek(Math.min(time, SCENE + 0.3));
       sweep.hold(start, end, time < SWEEP ? 0 : crossing(clamp((time - SWEEP) / (LENGTH - SWEEP))));
     },
@@ -456,9 +447,9 @@ interface Parts { rail: Rail | null; theme: ThemePreview | null; tune: Tune | nu
 
 export function startStages({ rail, theme, tune }: Parts) {
   const stagehand: Stagehand = {
-    ask: sequence => player!.ask(sequence),
+    ask: (sequence, how) => player!.ask(sequence, how),
+    stop: sequence => player!.stop(sequence),
     drop: sequence => player!.drop(sequence),
-    plays: sequence => player!.plays(sequence),
   };
   player = createPlayer([
     ...(rail ? films(rail, stagehand) : []), ...(theme ? [brand(theme)] : []), ...workflow(), ...(tune ? [direction(tune)] : []), ...library(),
