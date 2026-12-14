@@ -25,6 +25,7 @@ The introductory fallbacks and studio posters below come from the approved [Moti
 | --- | --- |
 | `hillary.mp4`, `jazz-days.mp4`, `agentic-ui.mp4` | Silent clips of the three studio films, supplied and approved by Diorama for this page |
 | `jazz-days.jpg` | The still that goes with its clip, from the same delivery; it replaces the Paper still |
+| `clip-*.mp4`, `clip-*.jpg` | Five of the starter films in other looks, cut from the renders of `studies/direction-2/print-all/*.film.mjs` by `apps/site/scripts/cut-clips.mjs`. Each still is its clip's last frame. Abstract elements and sample copy only, no client material |
 | `starter-*.png` | Each matching `films/*.film.json` rendered with Motion CLI `stills` at its own `poster` time and half scale, then fitted within 288 × 225 without cropping |
 | `page-theme.png` | The `blocks` scene from `films/craft-reel.film.json` at scene time 2.2 s, in the film's own theme |
 | `theme-blue.png`, `theme-red.png`, `theme-hockney.png` | The same frame with the entire theme replaced by the corresponding setting in `src/lib/content.ts` |

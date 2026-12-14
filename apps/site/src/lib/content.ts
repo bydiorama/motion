@@ -57,6 +57,15 @@ export const studioFilms = [
   { title: 'Product walkthrough', label: 'Diorama UI chat', still: 'agentic-ui.jpg', clip: 'agentic-ui.mp4',alt: 'A dark chat interface showing a plan and draft launch post.', width: 1080, height: 1350, ratio: '4:5' },
 ] as const;
 
+/** Five of the starter films in other looks, cut by `scripts/cut-clips.mjs`: `parts` are seconds of the render `source`. Each ends on its still. */
+export const starterClips = [
+  { title: 'Social animation', label: 'Post Carousel, Page look', source: 'post-page', parts: [[0, 10.5]], still: 'clip-post.jpg', clip: 'clip-post.mp4', alt: 'Twelve blue bars, from 100 hours in January to 82 in December, with a ribbon of light running through them.', width: 1080, height: 1350, ratio: '4:5' },
+  { title: 'Move catalogue', label: 'Craft Reel, Hockney look', source: 'craft-hockney', parts: [[9.22, 17.9]], still: 'clip-craft.jpg', clip: 'clip-craft.mp4', alt: 'The figure 42k in black on pale pink, from 12k in January to 42k in August.', width: 1920, height: 1080, ratio: '16:9' },
+  { title: 'Feature announcement', label: 'Feature Announcement, Page look', source: 'feature-page', parts: [[0, 7.8]], still: 'clip-feature.jpg', clip: 'clip-feature.mp4', alt: 'The answer “Tue 11–12” in white on blue.', width: 1920, height: 1080, ratio: '16:9' },
+  { title: 'Brand introduction', label: 'Bento Reel, Paper look', source: 'bento-paper', parts: [[2, 8.1], [0, 1.95]], still: 'clip-bento.jpg', clip: 'clip-bento.mp4', alt: 'The word “ferro” in a grid of blue, red and paper tiles.', width: 1920, height: 1080, ratio: '16:9' },
+  { title: 'Motion explainer', label: 'Showcase, Bit look', source: 'showcase-bit', parts: [[0, 7.1]], still: 'clip-showcase.jpg', clip: 'clip-showcase.mp4', alt: '“112 entries, one file each.” in white on black, set in a typewriter face.', width: 1920, height: 1080, ratio: '16:9' },
+] as const;
+
 /** `lead` is the setting that tells a theme apart: the one lit in the panel, and the only one a phone lists. */
 interface Theme { label: string; caption: string; file: string; setting: readonly (readonly [string, string])[]; lead: number; more?: boolean }
 /** Local time of Craft Reel’s poster in the fourth scene. */
