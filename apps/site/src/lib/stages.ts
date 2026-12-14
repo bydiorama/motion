@@ -9,7 +9,7 @@ import { clickAt, cursorClick } from '../../../../src/primitives/ui/cursor-click
 import { threshold } from './band';
 import { craft, install } from './closing';
 import { columnGroup } from './columns';
-import { motionStyles } from './content';
+import { brandFrame, motionStyles } from './content';
 import { loadFilm, mountFilm, type Mounted } from './film';
 import { films, type Rail, type Stagehand } from './films';
 import { reduced } from './motion';
@@ -19,7 +19,7 @@ import { all, bring, context, defaults, DIM, even, glide, grow, mix, snap, trave
 import type { createThemeSweep } from './sweep';
 import { amber, curve, cyan, direction as editGround, glow, panel, scatter, violet, workbench } from './grounds';
 import { type Cell, surface } from './tiles';
-import { tickOf, tickX, type Tune } from './tune';
+import { tickX, type Tune } from './tune';
 
 /* Workflow: three windows, left to right. Stacked on a phone, each plays as it arrives. */
 interface Window { length: number; name: string; stage: HTMLElement; seek(time: number): void }
@@ -115,9 +115,8 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
   host.setAttribute('aria-hidden', 'true');
   host.hidden = true;
   image.parentElement!.append(host);
-  /** `type/block-reveal` on three lines, as long as the library makes it. */
-  const SCENE = 2.05;
-  const SWEEP = SCENE + .68;
+  // Three block reveals settle by 2.04 s. Hold the poster through the theme handoff.
+  const SWEEP = brandFrame + 1;
   const CROSS = 1.38;
   const LENGTH = SWEEP + CROSS + .63;
   // Ease in and out at the edges. Give the dither band time to cross the words.
@@ -131,20 +130,19 @@ function brand({ root, image, sweep, start, end }: ThemePreview): StageSequence 
       await sweep.prepare(start, end);
       still = true;
       const reel = await loadFilm('craft-reel');
-      const { out: _, ...scene } = reel.scenes.find(({ id }) => id === 'blocks')!;
+      const scene = reel.scenes.find(({ id }) => id === 'blocks')!;
       host.hidden = false;
       // The full reel's poster time is outside this isolated scene.
-      film = await mountFilm(host, { ...reel, poster: 2.2, scenes: [{ ...scene, hold: 2 }] });
+      film = await mountFilm(host, { ...reel, poster: brandFrame, scenes: [scene] });
       host.hidden = true;
     },
     ready: () => still && film !== null,
     seek(time) {
       host.hidden = time >= SWEEP;
-      // Keep the first themed still readable while the stage waits below the
-      // fold. Let the growing blocks cover it before their words are revealed.
+      // Leave the poster visible before playback starts below the fold.
       if (time < SWEEP) {
         host.style.opacity = String(progress(time, .25, .39, glide));
-        film?.seek(Math.min(time, SCENE + .3));
+        film?.seek(Math.min(time, brandFrame));
       }
       sweep.hold(start, end, time < SWEEP ? 0 : crossing(clamp((time - SWEEP) / CROSS)));
     },
@@ -183,7 +181,9 @@ function direction({ files, hold }: Tune): StageSequence {
   const CUT = DOWN + DRAG + RISE + .52;
   const WRITE = 1.36;
   const LENGTH = CUT + WRITE + .7;
-  const [film, final] = [tickOf(0.8), tickOf(1.2)];
+  const input = slider.querySelector('input')!;
+  const film = Number(input.dataset.film);
+  const final = Number(input.defaultValue);
   const drag = resolveEase([0.45, 0, 0.15, 1]);
   const write = resolveEase('quart.inOut');
 

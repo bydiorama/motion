@@ -3,13 +3,14 @@ import Icon from './Icon.astro';
 import Ruler from './Ruler.astro';
 import Section from './Section.astro';
 import SectionHeading from './SectionHeading.astro';
-import { studioFilms, starterFilms, media, links } from '../lib/content';
+import { studioFilms, starterClips, starterFilms, media, links, number } from '../lib/content';
+const clips = [...studioFilms, ...starterClips];
 ---
 <Section id="films">
-  <SectionHeading id="films" lead="Studio films" tail="and starter files" description="Six starter films come with the Claude Code plugin, each with editable source." />
+  <SectionHeading id="films" lead="Studio films" tail="and starter files" description="Six starter films come with the Claude Code plugin, each with editable source. Five of them play here in new looks." />
   <div data-rail class="rail">
     <ul class="rail__track" id="films-track" aria-label="Studio films and starter files" tabindex="0" data-rail-track>
-      {studioFilms.map(({ title, label, still, clip, alt, width, height, ratio }) => (
+      {clips.map(({ title, label, still, clip, alt, width, height, ratio }) => (
         <li class="rail__item" data-rail-card style={`--film-ratio: ${width / height}`}>
           <figure>
             <div class="rail__frame" data-clip={media(clip)} data-title={title}>
@@ -37,7 +38,7 @@ import { studioFilms, starterFilms, media, links } from '../lib/content';
       </li>
     </ul>
     <div class="rail__controls" data-rail-controls hidden>
-      <div class="rail__status"><Ruler kind="rail" /><output data-rail-count aria-label="Film in view" aria-live="polite"><b data-rail-number>01</b> / 04</output></div>
+      <div class="rail__status"><Ruler kind="rail" /><output data-rail-count aria-label="Film in view" aria-live="polite"><b data-rail-number>01</b> / {number(clips.length)}</output></div>
       <div class="rail__buttons">
         <button type="button" data-rail-prev class="circle" aria-controls="films-track" aria-label="Previous film" aria-disabled="true"><Icon name="ChevronLeft" /></button>
         <button type="button" data-rail-next class="circle" aria-controls="films-track" aria-label="Next film" aria-disabled="false"><Icon name="ChevronRight" /></button>

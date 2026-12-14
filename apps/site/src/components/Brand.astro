@@ -3,6 +3,7 @@ import Icon from './Icon.astro';
 import Section from './Section.astro';
 import SectionHeading from './SectionHeading.astro';
 import { media, themes } from '../lib/content';
+import reel from '../../../../films/craft-reel.film.json';
 const pair = ([key, value]: readonly [string, string]) => `"${key}": "${value}"`;
 const options = themes.map(theme => ({
   ...theme,
@@ -20,7 +21,7 @@ const start = options.find(({ file }) => file === 'page-theme.png')!;
         <img src={media(options[selected].file)} width="1920" height="1080" alt="Brand. Product. Motion." loading="lazy" decoding="async" data-theme-image data-theme-start={media(start.file)} />
       </div>
       <figcaption>
-        <span>craft-reel <b>00:11.17</b></span>
+        <span>craft-reel <b>00:{reel.poster.toFixed(2)}</b></span>
         <span class="theme-preview__turn"><span class="theme-preview__from" data-theme-from>{start.caption}</span> → <span data-theme-to>{options[selected].caption}</span></span>
       </figcaption>
     </figure>
