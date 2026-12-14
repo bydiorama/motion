@@ -29,7 +29,7 @@ The introductory fallbacks and studio posters below come from the approved [Moti
 | `page-theme.png` | The `blocks` scene from `films/craft-reel.film.json` at scene time 2.2 s, in the film's own theme |
 | `theme-blue.png`, `theme-red.png`, `theme-hockney.png` | The same frame with the entire theme replaced by the corresponding setting in `src/lib/content.ts` |
 
-For each Brand image, keep only the `blocks` scene, remove its outgoing transition and set the isolated film's poster to 2.2. Render with `stills --at 2.2` at the native 1920 × 1080 size. The website draws the moving band over these frames.
+Run `node apps/site/scripts/render-starters.mjs` to regenerate the ten starter and Brand PNGs. The script checks the poster against the fourth scene's start, then renders the isolated scene at the same local time used on the page. The website draws the moving band over these frames.
 
 Aspekta is the variable font distributed with bydiorama/ui (UI registry revision `4a2c07c5f4fae81f66317ebe2f63ee18dc4a6cc6`). [Paper Mono](https://github.com/paper-design/paper-mono/releases/tag/v1.000) is the upstream variable WOFF2. Both SIL Open Font licences are in `public/licenses/`. The button glyphs are from the bydiorama/ui Griddy icon registry (MIT licence in `public/licenses/Griddy-MIT.txt`). The rulers and registration marks are Filmstrip ornament, not control glyphs.
 

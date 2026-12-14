@@ -22,7 +22,7 @@ const lines: Line[] = [
   { text: '                 "accent": ["motion"] }', was: '                 "accent": ["brand"] }', only: 'wide' },
   { text: '    }', only: 'wide' },
   { text: '  ],', only: 'wide' },
-  { text: '  "hold": 0.8,', tuned: true },
+  { text: '  "hold": 1.5,', tuned: true },
   { text: '  "out": { "use": "transition/slant-wipe", … }', was: '  "out": { "use": "transition/push" }' },
   { text: '}' },
 ];
@@ -32,12 +32,12 @@ const tokens = (text: string) => text.split(/("[^"]*":?|\b\d[\d.]*)/).map((part,
 const note = 'Hold the three lines a beat longer before the slant wipe.';
 const holds = ['blocks', 'open', 'ui'].map(scene => {
   const from = Number(reel.scenes.find(({ id }) => id === scene)!.hold);
-  return { scene, from, value: scene === 'blocks' ? 1.2 : from };
+  return { scene, from, value: scene === 'blocks' ? 1.8 : from };
 });
 const { accent, scheme: initialScheme } = reel.theme;
 const tuneExample = {
-  set: { 'scenes.blocks.hold': 1.2 },
-  notes: [{ id: 'hold-lines', t: 10.86, scene: 'blocks', layer: 'lines', text: note, status: 'open' }],
+  set: { 'scenes.blocks.hold': 1.8 },
+  notes: [{ id: 'hold-lines', t: reel.poster, scene: 'blocks', layer: 'lines', text: note, status: 'open' }],
 };
 ---
 <Section id="direction">
@@ -47,7 +47,7 @@ const tuneExample = {
       <figure class="terminal direction-file" data-film-file>
         <figcaption class="terminal__bar"><span>films/craft-reel.film.json</span><span class="owner owner--agent"><span class="owner__verb">written </span>by the agent</span></figcaption>
         <pre class="direction-code"><code data-code>{lines.map(({ text, was, only, tuned }) => (
-          <span class:list={['code-row', only && 'code-row--' + only, tuned && 'code-row--tuned']} data-tuned={tuned && 'blocks'}><span class="code-row__now">{tokens(text).map(({ part, value }) => value ? <b>{part}</b> : part)}</span><span class="code-row__was" aria-hidden="true" hidden>{tokens(was ?? text).map(({ part, value }) => value ? <b>{part}</b> : part)}</span>{tuned && <span class="code-row__tuned" data-tuned-text>tuned to 1.20 s</span>}</span>
+          <span class:list={['code-row', only && 'code-row--' + only, tuned && 'code-row--tuned']} data-tuned={tuned && 'blocks'}><span class="code-row__now">{tokens(text).map(({ part, value }) => value ? <b>{part}</b> : part)}</span><span class="code-row__was" aria-hidden="true" hidden>{tokens(was ?? text).map(({ part, value }) => value ? <b>{part}</b> : part)}</span>{tuned && <span class="code-row__tuned" data-tuned-text>tuned to 1.80 s</span>}</span>
         ))}</code></pre>
         <p class="terminal__bar terminal__foot"><span>scene 4 of 10, rewritten <span class="foot-long">on </span>each <span class="foot-long">new </span>cut</span></p>
       </figure>
@@ -78,7 +78,7 @@ const tuneExample = {
           </dl>
           <div id="direction-notes" class="direction-notes" tabindex="-1">
             <p class="direction-notes__head"><span>1 note</span><span>pinned to a moment</span></p>
-            <blockquote><p class="mono"><span class="value-chip value-chip--accent">00:10.86</span> blocks.lines</p><p>{note}</p></blockquote>
+            <blockquote><p class="mono"><span class="value-chip value-chip--accent">00:{reel.poster.toFixed(2)}</span> blocks.lines</p><p>{note}</p></blockquote>
           </div>
         </div>
         <div class="terminal__bar terminal__foot">

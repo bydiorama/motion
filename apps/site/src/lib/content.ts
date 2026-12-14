@@ -1,4 +1,4 @@
-import motion from '../../../../package.json';
+import motion from '../../../../package.json' with { type: 'json' };
 
 export const version = motion.version;
 const repo = 'https://github.com/bydiorama/motion';
@@ -59,6 +59,8 @@ export const studioFilms = [
 
 /** `lead` is the setting that tells a theme apart: the one lit in the panel, and the only one a phone lists. */
 interface Theme { label: string; caption: string; file: string; setting: readonly (readonly [string, string])[]; lead: number; more?: boolean }
+/** Local time of Craft Reel’s poster in the fourth scene. */
+export const brandFrame = 2.2;
 export const themes: readonly Theme[] = [
   { label: 'Light, blue accent', caption: 'light blue', file: 'theme-blue.png', setting: [['scheme', 'light'], ['accent', '#2440F0']], lead: 1 },
   { label: 'Light, red accent', caption: 'light red', file: 'theme-red.png', setting: [['scheme', 'light'], ['accent', '#E8452C']], lead: 1 },
