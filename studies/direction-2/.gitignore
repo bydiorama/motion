@@ -1,0 +1,5 @@
+# Made by the builders: node studies/direction-2/print-all/build.mjs
+*.film.json
+ink/
+renders/
+light/light/
